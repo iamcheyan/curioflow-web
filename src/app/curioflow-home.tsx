@@ -6,6 +6,7 @@ import { SHOW_DRAFT_READING_TOOLS } from "@/app/workspace-features";
 import { LibraryScrollRestorer } from "@/app/library-scroll-restorer";
 import { Suspense } from "react";
 import { ContentSkeleton, FeedListSkeleton } from "@/app/content-skeleton";
+import { DebugLoading } from "@/app/debug-loading";
 import WorkspaceLoading from "@/app/workspace-loading";
 import { workspaceContentKey } from "@/app/workspace-location";
 import { notFound } from "next/navigation";
@@ -864,7 +865,7 @@ export async function CurioflowHome({ searchParams, routeParams = {} }: Curioflo
   const params = { ...routeParams, ...queryParams };
   // This boundary must precede workspace/settings reads. A shared route loading
   // boundary alone does not reset when only the query string changes.
-  return <Suspense key={workspaceContentKey(params)} fallback={<WorkspaceLoading />}>
+  return <Suspense key={workspaceContentKey(params)} fallback={<WorkspaceLoading debug={params.view === "debug"} />}>
     <WorkspacePage params={params} />
   </Suspense>;
 }
@@ -931,11 +932,14 @@ async function WorkspacePage({ params }: { params: PageSearchParams }) {
   // The key changes only with the requested content, so a refresh preserves
   // visible content while navigation to a different list/article gets a fallback.
   const contentKey = JSON.stringify({ view, item: params.item, filter, thread: effectiveParams.thread, scopeItem: effectiveParams.scopeItem });
+  const contentLoading = view === "debug"
+    ? <DebugLoading locale={locale} />
+    : <ContentSkeleton locale={locale} reader={Boolean(params.item)} />;
 
   return (
     <>
       <div className={`scrollArea ${view === "ask" && !params.item ? "askScrollArea" : ""}`}>
-        <Suspense key={contentKey} fallback={<ContentSkeleton locale={locale} reader={Boolean(params.item)} />}>
+        <Suspense key={contentKey} fallback={contentLoading}>
           <WorkspacePageContent params={effectiveParams} filter={filter} view={view} copy={copy} llmEnabled={llmSettings.enabled} />
         </Suspense>
       </div>

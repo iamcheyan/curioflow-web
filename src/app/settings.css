@@ -1962,6 +1962,7 @@
 }
 
 .debugView > h1 { margin: 0 0 10px; font-family: var(--ui); }
+.debugLoadingStatus { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ink2); font-size: var(--fs-ui); }
 .debugView .settingsPanelPane { display: block; }
 .debugNavigation { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0; }
 .debugNavigation a { padding: 10px 16px; border-radius: var(--radius-md); color: var(--ink2); transition: transform 140ms ease; }
