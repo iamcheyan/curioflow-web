@@ -7,7 +7,7 @@
 
 .readerProgressLine {
   position: absolute;
-  top: var(--work-status-height, 0px);
+  top: 0;
   right: 0;
   left: 0;
   z-index: 48;

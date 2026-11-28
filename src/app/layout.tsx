@@ -17,7 +17,6 @@ import "./highlights.css";
 import "./reader-article.css";
 import "./reader-toc.css";
 import "./reader-shell.css";
-import "./job-status.css";
 import "./settings.css";
 import "./source-dialog.css";
 import "./shared-ui.css";

@@ -6,7 +6,7 @@ import { WorkspaceLabel } from "@/app/workspace-label";
 import { getUiCopy, normalizeSystemLanguage, type SystemLanguage } from "@/app/i18n";
 import { getWorkspaceData, getWorkspaceSources } from "@/server/workspace-data";
 import { getWorkspaceBackgroundState } from "@/server/workspace-background";
-import { JobStatusRefresh } from "@/app/job-status-refresh";
+import { WorkspaceBackgroundRefresh } from "@/app/workspace-background-refresh";
 
 async function WorkspaceSidebar({ locale, llmEnabled, userName }: {
   locale: SystemLanguage; llmEnabled: boolean; userName: string;
@@ -30,10 +30,11 @@ async function WorkspaceTitle({ locale, llmEnabled }: { locale: SystemLanguage; 
   return <WorkspaceLabel locale={locale} llmEnabled={llmEnabled} sources={sources.map(({ id, name, type }) => ({ id, name, type }))} />;
 }
 
-async function WorkspaceJobs({ locale }: { locale: SystemLanguage }) {
+async function WorkspaceJobs() {
   const { library } = await getWorkspaceData();
-  const initialState = await getWorkspaceBackgroundState(library.id).catch(() => null);
-  return <JobStatusRefresh initialState={initialState} locale={locale} />;
+  const state = await getWorkspaceBackgroundState(library.id).catch(() => null);
+  const initialRevision = state && { activeJobIds: state.activeJobIds, completedWorkVersion: state.completedWorkVersion };
+  return <WorkspaceBackgroundRefresh initialRevision={initialRevision} />;
 }
 
 export default async function WorkspaceLayout({ children }: { children: React.ReactNode }) {
@@ -50,7 +51,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
     <a className="skipToContent" href="#main-content">{copy.common.skipToContent}</a>
     <section className="mainShell" id="main-content" tabIndex={-1} aria-label={library.name}>
       <NavigationFeedback locale={locale} />
-      <Suspense fallback={null}><WorkspaceJobs locale={locale} /></Suspense>
+      <Suspense fallback={null}><WorkspaceJobs /></Suspense>
       {children}
     </section>
   </MobileAppShell>;

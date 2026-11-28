@@ -205,8 +205,6 @@ button {
 @media (prefers-reduced-motion: reduce) {
   .pulseDot,
   .askPendingSteps li.active > i,
-  .backgroundStatusDisclosure.isActive .jobStatusDot,
-  .jobStatusStrip.isActive .jobStatusDot,
   .refreshButton.isPending svg,
   .summaryRegenerateButton.isPending svg,
   .connectionSpinner,
