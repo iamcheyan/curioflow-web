@@ -1,6 +1,7 @@
 import { prisma } from "@/server/db";
 import { buildNewsletterDocumentContent, NEWSLETTER_ITEM_TYPE } from "@/server/ingest/newsletter";
 import { newsletterInboundConfiguration } from "@/server/newsletter-inbound-config";
+import { cacheNewsletterImages } from "@/server/newsletter-images";
 import { readRawNewsletterEmail } from "@/server/newsletter-raw-email";
 
 async function reprocessNewsletter(itemId: string, apply: boolean) {
@@ -21,11 +22,18 @@ async function reprocessNewsletter(itemId: string, apply: boolean) {
     throw new Error("Original newsletter is not available in the configured bucket");
   }
   const message = await readRawNewsletterEmail({ region, bucket, key: rawStorageKey.slice(bucket.length + 1) });
-  const { document, chunks } = buildNewsletterDocumentContent(message, item.title);
-  if (document.text === item.title) throw new Error("The parsed newsletter has no body text");
+  const { document, chunks, htmlWithImages } = buildNewsletterDocumentContent(message, item.title);
+  if (document.text === item.title && !htmlWithImages) throw new Error("The parsed newsletter has no body text");
+
+  const candidateImages = htmlWithImages?.match(/<img\b/g)?.length ?? 0;
+  if (htmlWithImages && apply) {
+    document.articleHtml = await cacheNewsletterImages(htmlWithImages, itemId, { previousHtml: previous.articleHtml });
+  }
 
   const changed = previous.parserVersion !== document.parserVersion ||
-    previous.contentHash !== document.contentHash || previous.articleHtml !== document.articleHtml;
+    previous.contentHash !== document.contentHash || (apply || !candidateImages
+      ? previous.articleHtml !== document.articleHtml
+      : (previous.articleHtml?.match(/<img\b/g)?.length ?? 0) !== candidateImages);
   if (changed && apply) {
     await prisma.$transaction(async tx => {
       const update = await tx.document.updateMany({
@@ -52,7 +60,9 @@ async function reprocessNewsletter(itemId: string, apply: boolean) {
     parserVersion: document.parserVersion,
     previousTextLength: previous.text.length,
     textLength: document.text.length,
-    chunkCount: chunks.length
+    chunkCount: chunks.length,
+    candidateImages,
+    cachedImages: (apply ? document.articleHtml : previous.articleHtml)?.match(/<img\b/g)?.length ?? 0
   };
 }
 

@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
+import { cacheNewsletterImages } from "./newsletter-images.ts";
 import { sanitizeNewsletterContent } from "./newsletter-content.ts";
 
 test("sanitizes newsletter HTML and strips remote images", () => {
@@ -50,4 +54,56 @@ test("uses the plain text part when HTML is absent", () => {
     html: null,
     text: "Hello\nworld"
   });
+});
+
+test("caches public Substack illustrations and excludes template images, trackers, and failed downloads", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "curioflow-newsletter-images-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const media = "https://substack-post-media.s3.amazonaws.com/public/images/";
+  const chart = `${media}chart_800x360.png`;
+  const cdn = `https://substackcdn.com/image/fetch/w_550/${encodeURIComponent(chart)}`;
+  const content = sanitizeNewsletterContent({ html: `
+    <img src="${media}header.png">
+    <table class="email-body-container"><tr><td>
+      <div class="post typography"><div class="body markup">
+        <p>Article body.</p>
+        <div class="subscribe-widget"><img src="${media}button.png">Subscribed</div>
+        <img src="${cdn}" alt="Article chart">
+        <img src="${media}pixel.png" width="1">
+        <img src="${media}unique.png?recipient=token">
+        <img src="https://tracker.example/pixel.png">
+        <img src="${media}unavailable.png">
+      </div></div>
+    </td></tr></table>` });
+
+  assert.equal(content.text, "Article body.");
+  assert.doesNotMatch(content.html ?? "", /<img|Subscribed/);
+  assert.ok(content.htmlWithImages);
+  const requested: string[] = [];
+  const cached = await cacheNewsletterImages(content.htmlWithImages, "newsletter-image-test", {
+    directory,
+    fetchImage: async (url, options) => {
+      requested.push(url);
+      assert.equal(options.redirectLimit, 0);
+      if (url !== chart) throw new Error("Unavailable image");
+      return {
+        bytes: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aI9cAAAAASUVORK5CYII=", "base64"),
+        contentType: "image/png", finalUrl: url, headers: new Headers(), status: 200
+      };
+    }
+  });
+  assert.deepEqual(requested.sort(), [chart, `${media}unavailable.png`]);
+  assert.match(cached ?? "", /<img src="\/api\/article-images\/st\/newsletter-image-test\/[a-f0-9]{64}\.png" alt="Article chart"/);
+  assert.doesNotMatch(cached ?? "", /pixel|unavailable|recipient|tracker|Subscribed/);
+  const reused = await cacheNewsletterImages(content.htmlWithImages, "newsletter-image-test", {
+    directory,
+    previousHtml: cached,
+    fetchImage: async url => {
+      requested.push(url);
+      throw new Error("Unavailable image");
+    }
+  });
+  assert.equal(requested.at(-1), `${media}unavailable.png`);
+  assert.equal(requested.filter(url => url === chart).length, 1);
+  assert.equal(reused, cached);
 });

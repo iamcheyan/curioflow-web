@@ -2,6 +2,7 @@ import { assertJobLease, type JobLease } from "@/server/job-claim";
 import { prisma } from "@/server/db";
 import { chunkText, sha256 } from "@/server/ingest/articles";
 import { sanitizeNewsletterContent } from "@/server/newsletter-content";
+import { cacheNewsletterImages } from "@/server/newsletter-images";
 import {
   NEWSLETTER_IDENTITY_KIND,
   decideNewsletterGrouping,
@@ -13,21 +14,39 @@ import {
 
 export const NEWSLETTER_SOURCE_TYPE = "newsletter";
 export const NEWSLETTER_ITEM_TYPE = "newsletter";
+const NEWSLETTER_PARSER_VERSION = "newsletter-email-v3";
 
 export function buildNewsletterDocumentContent(message: { html?: string | null; text?: string | null }, subject: string) {
   const content = sanitizeNewsletterContent(message);
   const text = content.text || subject;
-  const parserVersion = "newsletter-email-v2";
   return {
-    document: { articleHtml: content.html, text, contentHash: sha256(text), parserVersion },
+    document: { articleHtml: content.html, text, contentHash: sha256(text), parserVersion: NEWSLETTER_PARSER_VERSION },
+    htmlWithImages: content.htmlWithImages,
     chunks: chunkText(text).map((chunk, chunkIndex) => ({
       chunkIndex,
       text: chunk,
       tokenCount: Math.ceil(chunk.length / 4),
       contentHash: sha256(chunk),
-      metadataJson: JSON.stringify({ source: parserVersion })
+      metadataJson: JSON.stringify({ source: NEWSLETTER_PARSER_VERSION })
     }))
   };
+}
+
+async function attachNewsletterImages(itemId: string, document: { id: string; articleHtml: string | null }, html: string, lease?: JobLease) {
+  const articleHtml = await cacheNewsletterImages(html, itemId, { previousHtml: document.articleHtml });
+  if (articleHtml === document.articleHtml) return;
+
+  await prisma.$transaction(async tx => {
+    if (lease) await assertJobLease(tx, lease);
+    await tx.document.updateMany({
+      where: {
+        id: document.id,
+        articleHtml: document.articleHtml,
+        items: { some: { id: itemId, deletedAt: null } }
+      },
+      data: { articleHtml }
+    });
+  });
 }
 
 export type NewsletterVerdict = "fail" | "gray" | "pass" | "processing_failed" | "unknown";
@@ -152,6 +171,15 @@ export async function ingestNewsletterMessage(message: InboundNewsletterMessage,
     }
   });
   if (duplicate) {
+    // A worker can resume after the text was saved but before the images were attached.
+    if (lease && duplicate.status === "processed" && duplicate.itemId && duplicate.providerMessageId === message.providerMessageId) {
+      const document = await prisma.document.findFirst({
+        where: { parserVersion: NEWSLETTER_PARSER_VERSION, items: { some: { id: duplicate.itemId, deletedAt: null } } },
+        select: { id: true, articleHtml: true }
+      });
+      const htmlWithImages = document && sanitizeNewsletterContent(message).htmlWithImages;
+      if (document && htmlWithImages) await attachNewsletterImages(duplicate.itemId, document, htmlWithImages, lease);
+    }
     return {
       action: "duplicate",
       inboundEmailId: duplicate.id,
@@ -353,8 +381,12 @@ export async function ingestNewsletterMessage(message: InboundNewsletterMessage,
         processedAt: now
       }
     });
-    return { inbound, item, source };
+    return { inbound, item, source, document };
   });
+
+  if (content.htmlWithImages) {
+    await attachNewsletterImages(result.item.id, result.document, content.htmlWithImages, lease);
+  }
 
   return {
     action: "ingested",
