@@ -89,6 +89,14 @@ The override removes the host port from `app`, exposes port `3000` only to
 Docker networks, and attaches `app` to the configured external network. Run
 `pull`, `ps`, and admin commands with the same two `-f` arguments.
 
+## Connect the Chrome extension
+
+Once your server is reachable over HTTPS and you have created an account,
+install [Save to Curioflow from the Chrome Web Store](https://chromewebstore.google.com/detail/save-to-curioflow/pmllmlmnfbddhbkgpngnmgdphpnmbbkl).
+Enter your server’s HTTPS base URL in the extension and sign in using the same
+Chrome profile. See the [extension guide](../extensions/save-to-curioflow/README.md)
+for the full setup steps.
+
 ## Roll back
 
 Set `CURIOFLOW_IMAGE` to an earlier immutable `sha-<short-sha>` tag and repeat

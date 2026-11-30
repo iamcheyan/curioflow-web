@@ -4,12 +4,11 @@ Save the current page to your Curioflow library from the Chrome or Chromium tool
 
 ## Install and use
 
-1. Open `chrome://extensions` and turn on **Developer mode**.
-2. Select **Load unpacked** and choose this folder (the one containing `manifest.json`). The extension is ready to load without an npm install or build.
-3. Pin **Save to Curioflow** to the toolbar. Click its icon and select **Set server address**.
-4. Enter the HTTPS base URL of your Curioflow server, such as `https://reader.example.com` or `https://reader.example.com:8443`. The server must support HTTPS. Select **Save settings** and grant the requested access.
-5. Select **Sign in to Curioflow** and sign in using the same browser profile.
-6. Open the page you want to save and click the extension icon or press `Alt+Shift+S`. After saving, select **Open article**. You can change the shortcut at `chrome://extensions/shortcuts`.
+1. Open [Save to Curioflow in the Chrome Web Store](https://chromewebstore.google.com/detail/save-to-curioflow/pmllmlmnfbddhbkgpngnmgdphpnmbbkl) and select **Add to Chrome**.
+2. Pin **Save to Curioflow** to the toolbar. Click its icon and select **Set server address**.
+3. Enter the HTTPS base URL of your Curioflow server, such as `https://reader.example.com` or `https://reader.example.com:8443`. Select **Save settings** and grant the requested access.
+4. Select **Sign in to Curioflow** and sign in using the same browser profile.
+5. Open the page you want to save and click the extension icon or press `Alt+Shift+S`. After saving, select **Open article**. You can change the shortcut at `chrome://extensions/shortcuts`.
 
 The extension stores the server address locally. To change it, select **Settings** in the popup or **Extension options** on the extension's details page. If your reverse proxy uses HTTP Basic Auth, authenticate in the browser before saving.
 
@@ -23,7 +22,9 @@ The extension stores the server address locally. To change it, select **Settings
 - If Curioflow requires you to sign in, the popup links to its sign-in page. Browser cookie settings can prevent the extension from using your session. Network errors, denied permissions, and invalid responses prevent confirmation.
 - The extension supports HTTP and HTTPS pages. Browser-internal pages and local `file:` URLs are unsupported.
 
-## Verify
+## Local development
+
+Open `chrome://extensions` and turn on **Developer mode**. Select **Load unpacked** and choose this folder (the one containing `manifest.json`). The extension is ready to load without an npm install or build.
 
 Run these commands from the repository root.
 

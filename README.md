@@ -30,10 +30,10 @@ npm run dev
 
 ## Chrome extension
 
-[Save to Curioflow](extensions/save-to-curioflow/README.md) saves the current page
-to a configurable self-hosted server with one click, then offers to open the saved
-article. Load `extensions/save-to-curioflow` as an unpacked Chrome extension;
-no build step is required.
+Install [Save to Curioflow from the Chrome Web Store](https://chromewebstore.google.com/detail/save-to-curioflow/pmllmlmnfbddhbkgpngnmgdphpnmbbkl)
+to save the current page to your self-hosted Curioflow library with one click.
+See the [extension guide](extensions/save-to-curioflow/README.md) for server setup
+and local development instructions.
 
 ## Production database
 
