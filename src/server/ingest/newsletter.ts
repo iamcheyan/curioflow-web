@@ -14,6 +14,22 @@ import {
 export const NEWSLETTER_SOURCE_TYPE = "newsletter";
 export const NEWSLETTER_ITEM_TYPE = "newsletter";
 
+export function buildNewsletterDocumentContent(message: { html?: string | null; text?: string | null }, subject: string) {
+  const content = sanitizeNewsletterContent(message);
+  const text = content.text || subject;
+  const parserVersion = "newsletter-email-v2";
+  return {
+    document: { articleHtml: content.html, text, contentHash: sha256(text), parserVersion },
+    chunks: chunkText(text).map((chunk, chunkIndex) => ({
+      chunkIndex,
+      text: chunk,
+      tokenCount: Math.ceil(chunk.length / 4),
+      contentHash: sha256(chunk),
+      metadataJson: JSON.stringify({ source: parserVersion })
+    }))
+  };
+}
+
 export type NewsletterVerdict = "fail" | "gray" | "pass" | "processing_failed" | "unknown";
 
 export type InboundNewsletterMessage = {
@@ -197,9 +213,8 @@ export async function ingestNewsletterMessage(message: InboundNewsletterMessage,
     return { action: "blocked", inboundEmailId: inbound.id, sourceId: decision.sourceId };
   }
 
-  const content = sanitizeNewsletterContent(message);
   const subject = message.subject?.trim() || "(No subject)";
-  const contentText = content.text || subject;
+  const content = buildNewsletterDocumentContent(message, subject);
   const sourceName = newsletterSourceName({
     fromAddress,
     fromName: message.fromName,
@@ -272,28 +287,16 @@ export async function ingestNewsletterMessage(message: InboundNewsletterMessage,
         ownerAccountId: address.accountId,
         contentType: "text/html",
         title: subject,
-        articleHtml: content.html,
-        text: contentText,
-        contentHash: sha256(contentText),
-        parserVersion: "newsletter-email-v1",
+        ...content.document,
         metadataJson: JSON.stringify({
           fromName: message.fromName?.trim() || null,
           groupingReason: decision.reason,
           listId,
           receivedAt: message.receivedAt.toISOString(),
           webVersionUrl
-        })
+        }),
+        chunks: { createMany: { data: content.chunks } }
       }
-    });
-    await tx.documentChunk.createMany({
-      data: chunkText(contentText).map((chunk, index) => ({
-        documentId: document.id,
-        chunkIndex: index,
-        text: chunk,
-        tokenCount: Math.ceil(chunk.length / 4),
-        contentHash: sha256(chunk),
-        metadataJson: JSON.stringify({ source: "newsletter-email-v1" })
-      }))
     });
     await tx.contentObject.update({
       where: { id: contentObject.id },

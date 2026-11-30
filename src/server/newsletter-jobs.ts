@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import PostalMime, { type Address } from "postal-mime";
+import type { Address } from "postal-mime";
 import { prisma } from "@/server/db";
 import { ingestNewsletterMessage } from "@/server/ingest/newsletter";
 import { newsletterInboundConfiguration } from "@/server/newsletter-inbound-config";
+import { readRawNewsletterEmail } from "@/server/newsletter-raw-email";
 import { parseSesNewsletterEvent } from "@/server/newsletter-ses-event";
 import { claimQueuedJob, fencedJobWhere, type JobLease } from "@/server/job-claim";
 import { recordBackgroundJobFailure } from "@/server/job-retry";
@@ -76,16 +76,7 @@ async function ingestEvent(payload: { body: string; address?: string }, lease: J
   const address = payload.address ?? event.legacyAddress;
   if (!address) throw new Error("Queued newsletter job is missing its recipient");
   if (event.bucket && event.bucket !== configuration.bucket) throw new Error("Unexpected newsletter storage bucket");
-  const clients = { s3: new S3Client({ region: configuration.region }) };
-  const object = await clients.s3.send(new GetObjectCommand({
-    Bucket: event.bucket ?? configuration.bucket,
-    Key: event.objectKey
-  }), { abortSignal: AbortSignal.timeout(60_000) });
-  if (object.ContentLength && object.ContentLength > 25 * 1024 * 1024) throw new Error("Newsletter exceeds 25 MB");
-  if (!object.Body) throw new Error(`Inbound newsletter object ${event.objectKey} has no body`);
-  const raw = await object.Body.transformToByteArray();
-  if (raw.length > 25 * 1024 * 1024) throw new Error("Newsletter exceeds 25 MB");
-  const parsed = await PostalMime.parse(raw);
+  const parsed = await readRawNewsletterEmail({ region: configuration.region, bucket: configuration.bucket, key: event.objectKey });
   const from = mailbox(parsed.from);
   const listIdHeader = header(parsed.headers, "list-id") ?? event.listIdHeader;
 
