@@ -1,0 +1,151 @@
+(() => {
+  "use strict";
+  const DATA_URL = "./data/library.json", STORAGE_KEY = "curioflow-static-library-v1";
+  const $ = (s) => document.querySelector(s), list = $("#article-list"), search = $("#search"), dialog = $("#reader-dialog"), formDialog = $("#form-dialog");
+  let published = { schema_version: 1, articles: [] }, library = published, filterStatus = "all", filterTag = "", currentId = "", toastTimer = 0;
+  const text = (v) => typeof v === "string" ? v : "", stamp = () => new Date().toISOString();
+  function normalizeArticle(row, index) {
+    row = row && typeof row === "object" ? row : {};
+    const entries = (values, highlight) => Array.isArray(values) ? values.map((item) => {
+      if (typeof item === "string") return highlight ? { text: item, note: "", created_at: "" } : { text: item, created_at: "" };
+      return highlight ? { text: text(item && item.text), note: text(item && item.note), created_at: text(item && item.created_at) } : { text: text(item && item.text), created_at: text(item && item.created_at) };
+    }).filter((item) => item.text) : [];
+    return { id: text(row.id) || "article-" + index, title: text(row.title) || "未命名文章", url: text(row.url), source: text(row.source), published_at: text(row.published_at), saved_at: text(row.saved_at), read_state: row.read_state === "read" ? "read" : "unread", summary: text(row.summary), body: text(row.body), tags: Array.isArray(row.tags) ? row.tags.map(text).filter(Boolean) : [], highlights: entries(row.highlights, true), notes: entries(row.notes, false) };
+  }
+  function normalizeLibrary(input) {
+    if (!input || typeof input !== "object" || !Array.isArray(input.articles)) throw new Error("需要包含 articles 数组。");
+    return { schema_version: 1, updated_at: text(input.updated_at), articles: input.articles.map(normalizeArticle) };
+  }
+  function dirty() { return JSON.stringify(library) !== JSON.stringify(published); }
+  function toast(message) {
+    const node = $("#toast"); node.textContent = message; node.classList.add("visible"); clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => node.classList.remove("visible"), 2800);
+  }
+  function save(message) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(library)); if (message) toast(message); render(); }
+    catch (error) { toast("本机保存失败：" + (error.message || "存储空间不足")); }
+  }
+  function safeUrl(value) {
+    try { const url = new URL(value); return ["http:", "https:"].includes(url.protocol) ? url.href : ""; } catch { return ""; }
+  }
+  function date(value) {
+    if (!value) return "未注明日期";
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? value : new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "short", day: "numeric" }).format(parsed);
+  }
+  const noteCount = (article) => article.notes.length + article.highlights.filter((item) => item.note).length;
+  function tags() { return Array.from(new Set(library.articles.flatMap((article) => article.tags))).sort((a, b) => a.localeCompare(b, "zh-CN")); }
+  function tagButton(tag, className) {
+    const button = document.createElement("button"); button.type = "button"; button.className = className + (tag === filterTag ? " active" : ""); button.textContent = tag;
+    button.addEventListener("click", () => { filterTag = filterTag === tag ? "" : tag; render(); }); return button;
+  }
+  function visible() {
+    const needle = search.value.trim().toLocaleLowerCase();
+    return library.articles.filter((article) => {
+      if (filterStatus !== "all" && article.read_state !== filterStatus) return false;
+      if (filterTag && !article.tags.includes(filterTag)) return false;
+      const haystack = [article.title, article.source, article.summary, article.body, article.tags.join(" "), article.notes.map((n) => n.text).join(" "), article.highlights.map((h) => h.text + " " + h.note).join(" ")].join(" ").toLocaleLowerCase();
+      return !needle || haystack.includes(needle);
+    }).sort((a, b) => (b.saved_at || b.published_at).localeCompare(a.saved_at || a.published_at));
+  }
+  function render() {
+    const articles = library.articles, unread = articles.filter((a) => a.read_state === "unread").length;
+    $("#total-count").textContent = String(articles.length); $("#unread-count").textContent = String(unread); $("#note-count").textContent = String(articles.reduce((sum, a) => sum + noteCount(a), 0));
+    $("#all-nav-count").textContent = String(articles.length); $("#unread-nav-count").textContent = String(unread); $("#read-nav-count").textContent = String(articles.length - unread);
+    document.querySelectorAll("[data-status]").forEach((button) => button.classList.toggle("active", button.dataset.status === filterStatus));
+    $("#tag-list").replaceChildren(...tags().map((tag) => tagButton(tag, "tag-chip")));
+    const rows = visible(); list.replaceChildren();
+    rows.forEach((article) => {
+      const row = document.createElement("article"); row.className = "article-row";
+      const time = document.createElement("time"); time.className = "article-date"; time.textContent = date(article.saved_at || article.published_at);
+      const main = document.createElement("div"); main.className = "article-main";
+      const kicker = document.createElement("div"); kicker.className = "article-kicker";
+      const dot = document.createElement("i"); dot.className = "status-dot" + (article.read_state === "read" ? " read" : "");
+      const source = document.createElement("span"); source.textContent = article.source || "未分类来源"; kicker.append(dot, source);
+      const title = document.createElement("button"); title.type = "button"; title.className = "article-title"; title.textContent = article.title; title.addEventListener("click", () => openArticle(article.id));
+      main.append(kicker, title);
+      if (article.summary) { const summary = document.createElement("p"); summary.className = "article-summary"; summary.textContent = article.summary; main.append(summary); }
+      const foot = document.createElement("div"); foot.className = "article-foot";
+      const group = document.createElement("div"); group.className = "article-tags"; article.tags.forEach((tag) => group.append(tagButton(tag, "article-tag")));
+      const count = document.createElement("span"); count.className = "article-note-count"; count.textContent = noteCount(article) ? noteCount(article) + " 条笔记" : "";
+      foot.append(group, count); main.append(foot); row.append(time, main); list.append(row);
+    });
+    $("#empty-state").hidden = rows.length > 0; list.hidden = rows.length === 0;
+    $("#empty-title").textContent = articles.length ? "没有找到文章" : "档案还空着";
+    $("#empty-copy").textContent = articles.length ? "试试其他关键词，或清除筛选。" : "添加一篇文章，或者导入 JSON 档案。";
+    $("#result-count").textContent = rows.length + " / " + articles.length + " 篇";
+    $("#draft-notice").hidden = !dirty(); $("#sync-state").textContent = dirty() ? "本机有未发布修改" : "已载入 GitHub 档案";
+    $("#active-filters").replaceChildren(); if (filterTag) $("#active-filters").append(tagButton(filterTag, "tag-chip"));
+  }
+  const current = () => library.articles.find((article) => article.id === currentId);
+  function openArticle(id) {
+    currentId = id; const article = current(); if (!article) return;
+    $("#reader-meta").textContent = [article.source, date(article.published_at || article.saved_at)].filter(Boolean).join(" · ");
+    $("#reader-title").textContent = article.title; $("#reader-summary").textContent = article.summary; $("#reader-summary").hidden = !article.summary; $("#reader-body").textContent = article.body;
+    $("#read-toggle").textContent = article.read_state === "read" ? "标为待读" : "标为读过";
+    const link = $("#reader-link"), href = safeUrl(article.url); link.href = href || "#"; link.textContent = href ? "打开原文 ↗" : ""; link.hidden = !href;
+    $("#note-input").value = ""; renderAnnotations(article); dialog.showModal();
+  }
+  function renderAnnotations(article) {
+    const root = $("#annotation-list"); root.replaceChildren();
+    article.highlights.forEach((item) => {
+      const entry = document.createElement("div"); entry.className = "highlight-entry";
+      const quote = document.createElement("p"); quote.textContent = "“" + item.text + "”"; entry.append(quote);
+      if (item.note) { const note = document.createElement("small"); note.textContent = item.note; entry.append(note); } root.append(entry);
+    });
+    article.notes.forEach((item) => { const entry = document.createElement("div"); entry.className = "note-entry"; entry.textContent = item.text; if (item.created_at) { const when = document.createElement("small"); when.textContent = date(item.created_at); entry.append(when); } root.append(entry); });
+    if (!root.childElementCount) { const empty = document.createElement("p"); empty.textContent = "还没有划线或旁注。"; root.append(empty); }
+  }
+  function exportJson() {
+    library.updated_at = stamp(); const blob = new Blob([JSON.stringify(library, null, 2) + "\n"], { type: "application/json" }), url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a"); anchor.href = url; anchor.download = "library.json"; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast("已导出。替换 docs/data/library.json 并 push 后，其他设备才能看到。");
+  }
+  async function importJson(file) {
+    try { library = normalizeLibrary(JSON.parse(await file.text())); save("JSON 已载入本机草稿。"); }
+    catch (error) { toast("导入失败：" + (error.message || "JSON 无法读取")); }
+  }
+  function addArticle(event) {
+    event.preventDefault(); const values = new FormData(event.currentTarget), title = text(values.get("title")).trim(), url = text(values.get("url")).trim();
+    if (!title) return; if (url && !safeUrl(url)) { toast("链接必须以 http:// 或 https:// 开头。"); return; }
+    library.articles.unshift({ id: "article-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7), title, url, source: text(values.get("source")).trim(), published_at: "", saved_at: stamp(), read_state: "unread", summary: text(values.get("summary")).trim(), body: text(values.get("body")).trim(), tags: text(values.get("tags")).split(/[，,]/).map((tag) => tag.trim()).filter(Boolean), highlights: [], notes: [] });
+    event.currentTarget.reset(); formDialog.close(); save("文章已存入本机 JSON 草稿。");
+  }
+  search.addEventListener("input", render);
+  document.querySelectorAll("[data-status]").forEach((button) => button.addEventListener("click", () => { filterStatus = button.dataset.status; render(); }));
+  $("#add-button").addEventListener("click", () => formDialog.showModal()); $("#empty-add").addEventListener("click", () => formDialog.showModal());
+  $("#form-close").addEventListener("click", () => formDialog.close()); $("#form-cancel").addEventListener("click", () => formDialog.close()); $("#article-form").addEventListener("submit", addArticle);
+  $("#export-button").addEventListener("click", exportJson); $("#import-button").addEventListener("click", () => $("#import-file").click());
+  $("#import-file").addEventListener("change", (event) => { const file = event.target.files[0]; if (file) importJson(file); event.target.value = ""; });
+  $("#reset-button").addEventListener("click", () => {
+    if (!confirm("丢弃本机草稿并重新读取 GitHub 上发布的 JSON？")) return;
+    localStorage.removeItem(STORAGE_KEY); library = published; filterStatus = "all"; filterTag = ""; search.value = ""; render(); toast("已重载 GitHub 版本。");
+  });
+  $("#note-button").addEventListener("click", () => {
+    const article = current(), note = $("#note-input").value.trim(); if (!article || !note) return;
+    article.notes.push({ text: note, created_at: stamp() }); $("#note-input").value = ""; renderAnnotations(article); save("旁注已保存到本机草稿。");
+  });
+  $("#highlight-button").addEventListener("click", () => {
+    const article = current(), selection = window.getSelection(), quote = selection ? selection.toString().trim() : "";
+    if (!article || !quote || !selection.anchorNode || !$("#reader-body").contains(selection.anchorNode)) { $("#selection-hint").textContent = "请先选中正文里的文字，再保存划线。"; return; }
+    article.highlights.push({ text: quote, note: $("#note-input").value.trim(), created_at: stamp() }); $("#note-input").value = ""; selection.removeAllRanges(); renderAnnotations(article); save("划线已保存到本机草稿。");
+  });
+  $("#read-toggle").addEventListener("click", () => {
+    const article = current(); if (!article) return;
+    article.read_state = article.read_state === "read" ? "unread" : "read";
+    $("#read-toggle").textContent = article.read_state === "read" ? "标为待读" : "标为读过";
+    save(article.read_state === "read" ? "已标记为读过。" : "已标记为待读。");
+  });
+  async function start() {
+    try {
+      const response = await fetch(DATA_URL, { cache: "no-store" }); if (!response.ok) throw new Error("HTTP " + response.status);
+      published = normalizeLibrary(await response.json()); library = published;
+      const saved = localStorage.getItem(STORAGE_KEY); if (saved) { try { library = normalizeLibrary(JSON.parse(saved)); } catch { localStorage.removeItem(STORAGE_KEY); } }
+      render();
+    } catch (error) {
+      $("#sync-state").textContent = "档案读取失败"; $("#empty-title").textContent = "无法读取公开 JSON";
+      $("#empty-copy").textContent = "检查 docs/data/library.json 是否存在且格式有效。"; $("#empty-state").hidden = false; list.hidden = true; toast(error.message || "档案读取失败");
+    }
+  }
+  start();
+})();

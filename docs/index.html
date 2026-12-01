@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f3eb">
+  <meta name="description" content="由 JSON 驱动、可搜索的个人公开阅读档案。">
+  <title>Curioflow · 阅读档案</title>
+  <link rel="stylesheet" href="./assets/site.css">
+  <script src="./assets/app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <a class="wordmark" href="./">curioflow <span>/ 阅读档案</span></a>
+    <div class="masthead-actions"><span id="sync-state">正在读取公开档案…</span><button class="button quiet" id="export-button" type="button">导出 JSON</button><button class="button primary" id="add-button" type="button">＋ 添加文章</button></div>
+  </header>
+  <main class="layout">
+    <aside class="rail">
+      <p class="eyebrow">个人阅读档案</p><h1>读过的，<br>值得再回来。</h1>
+      <p class="intro">文章、想法与随手记，都放在一份可带走的 JSON 里。</p>
+      <div class="stats"><div><strong id="total-count">—</strong><span>篇收藏</span></div><div><strong id="unread-count">—</strong><span>待读</span></div><div><strong id="note-count">—</strong><span>条笔记</span></div></div>
+      <hr><p class="eyebrow">阅读状态</p>
+      <nav class="status-nav" aria-label="阅读状态筛选"><button class="nav-choice active" data-status="all" type="button">全部 <span id="all-nav-count"></span></button><button class="nav-choice" data-status="unread" type="button">待读 <span id="unread-nav-count"></span></button><button class="nav-choice" data-status="read" type="button">读过 <span id="read-nav-count"></span></button></nav>
+      <hr><p class="eyebrow">主题标签</p><div class="tag-list" id="tag-list"></div>
+      <div class="rail-foot"><b>公开档案</b><p>文章与笔记会随 JSON 一起发布。只放你愿意公开的内容。</p></div>
+    </aside>
+    <section class="shelf">
+      <div class="shelf-heading"><div><p class="eyebrow">档案索引</p><h2>所有收藏</h2></div><span id="result-count"></span></div>
+      <div class="toolbar"><label class="search-box"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="搜索标题、来源、正文或笔记…" autocomplete="off"><span class="sr-only">搜索文章</span></label><button class="text-button" id="import-button" type="button">导入 JSON</button><input class="sr-only" id="import-file" type="file" accept="application/json,.json"></div>
+      <p class="draft-notice" id="draft-notice" hidden>有尚未发布的本机修改。导出 JSON 并推送到 GitHub 后，其他设备才能看到。</p>
+      <div class="active-filters" id="active-filters"></div><div class="article-list" id="article-list" aria-live="polite"></div>
+      <div class="empty-state" id="empty-state" hidden><p class="empty-number">—</p><h3 id="empty-title">档案还空着</h3><p id="empty-copy">添加一篇文章，或者导入 JSON 档案。</p><button class="button primary" id="empty-add" type="button">添加第一篇</button></div>
+      <footer class="shelf-foot"><span>一份 JSON，随时带走</span><details class="sync-guide"><summary>如何同步到其他设备</summary><p>导出 JSON 后，用 GitHub 网页或本机 Git 更新仓库里的 docs/data/library.json 并提交。Pages 工作流完成后，所有设备就会读到新版本。添加文章与笔记的本机草稿不会自动上传。</p><p>这份档案是公开的，文章正文和笔记也会公开；不要放私密内容。</p></details><button class="text-button" id="reset-button" type="button">丢弃本机修改，重载 GitHub 版本</button></footer>
+    </section>
+  </main>
+  <dialog id="reader-dialog" class="reader-dialog" aria-labelledby="reader-title">
+    <form method="dialog"><button class="dialog-close" aria-label="关闭">×</button></form>
+    <article class="reader-content"><p class="eyebrow" id="reader-meta"></p><h2 id="reader-title"></h2><a id="reader-link" target="_blank" rel="noopener noreferrer"></a><p><button class="button quiet" id="read-toggle" type="button">标为读过</button></p><p class="reader-summary" id="reader-summary"></p><div class="reader-body" id="reader-body"></div>
+      <section class="annotations"><h3>划线与想法</h3><div id="annotation-list"></div><label for="note-input">写一条旁注</label><textarea id="note-input" rows="3" placeholder="这篇文章让你想到什么？"></textarea><div class="button-row"><button class="button quiet" id="highlight-button" type="button">保存选中文字</button><button class="button primary" id="note-button" type="button">保存旁注</button></div><p id="selection-hint">先选中正文中的一段文字，再保存划线。</p></section>
+    </article>
+  </dialog>
+  <dialog id="form-dialog" class="form-dialog" aria-labelledby="form-title">
+    <form id="article-form" class="article-form"><button class="dialog-close" id="form-close" type="button" aria-label="关闭">×</button><p class="eyebrow">本机编辑</p><h2 id="form-title">添加到档案</h2>
+      <label>标题<input name="title" required maxlength="240" placeholder="文章标题"></label><label>网页链接<input name="url" type="url" placeholder="https://…"></label><label>来源<input name="source" maxlength="120" placeholder="网站或作者"></label><label>摘要<textarea name="summary" rows="2" maxlength="1200"></textarea></label><label>正文<textarea name="body" rows="7" placeholder="可粘贴纯文本正文；内容会写入公开 JSON。"></textarea></label><label>标签<input name="tags" placeholder="逗号分隔，例如：设计, 阅读"></label>
+      <p class="form-warning">保存到本机草稿后，导出并推送 JSON 才会同步到其他设备。公开内容不要包含隐私。</p><div class="button-row"><button class="button quiet" id="form-cancel" type="button">取消</button><button class="button primary" type="submit">保存到本机</button></div>
+    </form>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
