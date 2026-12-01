@@ -13,10 +13,17 @@
 <header><a href="./">← Curioflow 阅读档案</a></header>
 <main>
 <p id="status" role="status">正在加载文章…</p>
-<article id="reader" hidden><p id="meta"></p><h1 id="title"></h1><a id="original" target="_blank" rel="noopener noreferrer" hidden>打开原文 ↗</a><div id="body"></div><footer>公开保存的文章快照 · 由 JSON 提供</footer></article>
+<article id="reader" hidden><p id="meta"></p><h1 id="title"></h1><a id="original" target="_blank" rel="noopener noreferrer" hidden>打开原文 ↗</a> <a id="manage" hidden>管理这篇文章</a><div id="body"></div><footer>公开保存的文章快照 · 由 JSON 提供</footer></article>
 </main>
 <script>
 'use strict';
+function adminPage(params) {
+  const parts = location.hostname.split('.');
+  if (location.protocol !== 'https:' || parts[0] !== 'curioflow' || parts.length < 3) return '';
+  const target = new URL(`https://${['curioflow-admin', ...parts.slice(1)].join('.')}/`);
+  target.search = new URLSearchParams(params);
+  return target.href;
+}
 const $ = (id) => document.getElementById(id);
 const create = (tag, text) => { const element = document.createElement(tag); if (text) element.textContent = text; return element; };
 function safeUrl(raw, image = false) {
@@ -87,6 +94,9 @@ function markdown(root, text) {
     $('meta').textContent = [article.source, Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('zh-CN')].filter(Boolean).join(' · ');
     const original = safeUrl(article.url);
     if (original) { $('original').href = original; $('original').hidden = false; }
+    const admin = adminPage({ kind: 'capture', id });
+    $('manage').hidden = !admin;
+    if (admin) $('manage').href = admin; else $('manage').removeAttribute('href');
     markdown($('body'), article.content);
     $('status').hidden = true; $('reader').hidden = false;
   } catch (error) { $('status').textContent = error.message === '404' ? '暂时没有找到这篇文章。若刚保存，请等待 Pages 部署后刷新。' : '无法读取文章，请刷新重试。'; }

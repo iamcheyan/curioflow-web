@@ -9,6 +9,7 @@ on:
       - 'docs/index.html'
       - 'docs/article.html'
       - 'docs/assets/**'
+      - 'archive-admin/**'
       - 'extensions/save-to-static-archive/**'
       - '.github/workflows/verify-static-archive.yml'
 
@@ -27,5 +28,6 @@ jobs:
           cache-dependency-path: capture-service/package-lock.json
       - run: npm ci --ignore-scripts --prefix capture-service
       - run: npm test --prefix capture-service
+      - run: node --test archive-admin/*.test.mjs
       - run: find extensions/save-to-static-archive docs/assets -type f \( -name '*.js' -o -name '*.mjs' \) -exec node --check {} \;
       - run: node --test extensions/save-to-static-archive/*.test.mjs
