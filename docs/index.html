@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#f6f3eb">
   <meta name="description" content="由 JSON 驱动、可搜索的个人公开阅读档案。">
   <title>Curioflow · 阅读档案</title>
-  <link rel="stylesheet" href="./assets/site.css?v=2">
-  <script src="./assets/app.js?v=2" defer></script>
+  <link rel="stylesheet" href="./assets/site.css?v=3">
+  <script src="./assets/app.js?v=3" defer></script>
 </head>
 <body>
   <header class="masthead">
     <a class="wordmark" href="./">curioflow <span>/ 阅读档案</span></a>
-    <div class="masthead-actions"><span id="sync-state">正在读取公开档案…</span><button class="button quiet" id="export-button" type="button">导出 JSON</button><button class="button primary" id="add-button" type="button">＋ 添加文章</button></div>
+    <div class="masthead-actions"><span id="sync-state">正在读取公开档案…</span><a class="button quiet admin-link" href="/admin/">登录管理</a><button class="button quiet" id="export-button" type="button">导出 JSON</button><button class="button primary" id="add-button" type="button">＋ 添加文章</button></div>
   </header>
   <main class="layout">
     <aside class="rail">
@@ -28,7 +28,7 @@
       <div class="shelf-heading"><div><p class="eyebrow">档案索引</p><h2>所有收藏</h2></div><span id="result-count"></span></div>
       <div class="toolbar"><label class="search-box"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="搜索标题、来源、正文或笔记…" autocomplete="off"><span class="sr-only">搜索文章</span></label><button class="text-button" id="import-button" type="button">导入 JSON</button><input class="sr-only" id="import-file" type="file" accept="application/json,.json"></div>
       <div class="sort-bar"><label for="sort-order">排序</label><select id="sort-order"><option value="newest">最新保存</option><option value="oldest">最早保存</option><option value="source">按来源</option></select><span id="search-state" role="status"></span></div>
-      <p class="draft-notice" id="draft-notice" hidden>有尚未发布的本机修改。导出 JSON 并推送到 GitHub 后，其他设备才能看到。</p>
+      <p class="draft-notice" id="draft-notice" hidden><span id="draft-label"></span> <button type="button" class="text-button" id="draft-switch">查看本机草稿</button></p>
       <div class="active-filters" id="active-filters"></div><div class="article-list" id="article-list" aria-live="polite"></div>
       <div class="empty-state" id="empty-state" hidden><p class="empty-number">—</p><h3 id="empty-title">档案还空着</h3><p id="empty-copy">添加一篇文章，或者导入 JSON 档案。</p><button class="button primary" id="empty-add" type="button">添加第一篇</button></div>
       <footer class="shelf-foot"><span>一份 JSON，随时带走</span><details class="sync-guide"><summary>如何同步到其他设备</summary><p>导出 JSON 后，用 GitHub 网页或本机 Git 更新仓库里的 docs/data/library.json 并提交。Pages 工作流完成后，所有设备就会读到新版本。添加文章与笔记的本机草稿不会自动上传。浏览器扩展收藏会单独提交到 GitHub，不包含在手工档案导出中。</p><p>这份档案是公开的，文章正文和笔记也会公开；不要放私密内容。</p></details><button class="text-button" id="reset-button" type="button">丢弃本机修改，重载 GitHub 版本</button></footer>
@@ -36,7 +36,7 @@
   </main>
   <dialog id="reader-dialog" class="reader-dialog" aria-labelledby="reader-title">
     <form method="dialog"><button class="dialog-close" aria-label="关闭">×</button></form>
-    <article class="reader-content"><p class="eyebrow" id="reader-meta"></p><h2 id="reader-title"></h2><a id="reader-link" target="_blank" rel="noopener noreferrer"></a><p><button class="button quiet" id="read-toggle" type="button">标为读过</button></p><p class="reader-summary" id="reader-summary"></p><div class="reader-body" id="reader-body"></div>
+    <article class="reader-content"><p class="eyebrow" id="reader-meta"></p><h2 id="reader-title"></h2><a id="reader-link" target="_blank" rel="noopener noreferrer"></a><p><a class="button quiet admin-link" id="reader-admin" href="/admin/">管理这篇文章</a></p><p class="reader-summary" id="reader-summary"></p><div class="reader-body" id="reader-body"></div>
       <section class="annotations"><h3>划线与想法</h3><div id="annotation-list"></div><label for="note-input">写一条旁注</label><textarea id="note-input" rows="3" placeholder="这篇文章让你想到什么？"></textarea><div class="button-row"><button class="button quiet" id="highlight-button" type="button">保存选中文字</button><button class="button primary" id="note-button" type="button">保存旁注</button></div><p id="selection-hint">先选中正文中的一段文字，再保存划线。</p></section>
     </article>
   </dialog>
