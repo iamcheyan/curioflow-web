@@ -27,3 +27,6 @@
 .feedItemMain[href] { cursor: pointer; }
 .feedItemMain:not([href]) { cursor: default; }
 [hidden] { display: none !important; }
+@media (max-width: 760px) {
+  .sidebarScrim { display: block; }
+}
