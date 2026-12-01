@@ -1,5 +1,20 @@
 {
   "schema_version": 1,
-  "updated_at": "",
-  "articles": []
+  "updated_at": "2026-12-01T10:49:28Z",
+  "articles": [
+    {
+      "id": "logcg-3907",
+      "title": "如何给懒猫微服刷 OpenMediaVault",
+      "url": "https://www.logcg.com/archives/3907.html",
+      "source": "落格博客",
+      "published_at": "2025-09-21",
+      "saved_at": "2026-12-01T10:49:28Z",
+      "read_state": "unread",
+      "summary": "作者分享了在懒猫微服上安装 OpenMediaVault 的过程，涵盖更换 NVMe 系统盘、调整 BIOS、安装系统，以及配置 IPv6、APT 软件源和 OMV Extras。",
+      "body": "",
+      "tags": ["NAS", "OpenMediaVault", "懒猫微服"],
+      "highlights": [],
+      "notes": []
+    }
+  ]
 }
