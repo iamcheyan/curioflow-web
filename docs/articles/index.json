@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-01T03:45:53.821Z",
+  "updatedAt": "2026-12-01T11:20:21.855Z",
   "articles": [
     {
       "id": "c7c1520ae5c3",
@@ -19,15 +19,6 @@
       "savedAt": "2026-12-01T03:45:50.524Z",
       "source": "science.nasa.gov",
       "file": "articles/8aa77721f172.json"
-    },
-    {
-      "id": "919b2d149523",
-      "url": "https://example.org/curioflow-archive-demo",
-      "title": "Curioflow 保存演示",
-      "excerpt": "这是一篇专门用于验证 Curioflow 静态阅读档案的虚构短文，不包含任何个人资料，也不是从登录后的网页抓取的内容。保存流程：在扩展中检查预览并确认公开；正文与索引一起提交到 GitHub。之后从手机或电脑打开阅读站，即使 Debian 已离线也能读到已发布的文章。测试正文虚构观察日志：散步时看见一只纸船顺水漂过石桥。",
-      "savedAt": "2026-12-01T02:46:35.928Z",
-      "source": "example.org",
-      "file": "articles/919b2d149523.json"
     }
   ]
 }
