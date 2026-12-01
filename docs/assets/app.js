@@ -33,18 +33,10 @@
     const parsed = new Date(value);
     return Number.isNaN(parsed.getTime()) ? value : new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "short", day: "numeric" }).format(parsed);
   }
-  function adminPage(params) {
-    const parts = location.hostname.split('.');
-    if (location.protocol !== 'https:' || parts[0] !== 'curioflow' || parts.length < 3) return '';
-    const target = new URL(`https://${['curioflow-admin', ...parts.slice(1)].join('.')}/`);
-    target.search = new URLSearchParams(params);
-    return target.href;
-  }
-  document.querySelectorAll('.admin-link').forEach((link) => {
-    const target = adminPage();
-    link.hidden = !target;
-    if (target) link.href = target; else link.removeAttribute('href');
-  });
+  const owner = window.curioflowOwner;
+  const login = owner.loginUrl();
+  if (login) { $("#owner-login").href = login; $("#owner-login").hidden = false; }
+  $("#owner-logout").hidden = !owner.signedIn;
   const manualRows = () => (showDraft ? library : published).articles;
   const allRows = () => [...manualRows(), ...captures];
   const noteCount = (article) => article.notes.length + article.highlights.filter((item) => item.note).length;
@@ -106,11 +98,28 @@
     currentId = id; const article = current(); if (!article) return;
     $("#reader-meta").textContent = [article.source, date(article.published_at || article.saved_at)].filter(Boolean).join(" · ");
     $("#reader-title").textContent = article.title; $("#reader-summary").textContent = article.summary; $("#reader-summary").hidden = !article.summary; $("#reader-body").textContent = article.body;
-    const manage = $("#reader-admin");
-    manage.hidden = !manage.href || !published.articles.some((row) => row.id === article.id);
-    manage.href = adminPage({ kind: "manual", id: article.id });
+    const saved = published.articles.find((row) => row.id === id);
+    const readerLogin = $("#reader-login");
+    const target = saved && owner.loginUrl({ kind: "manual", id });
+    readerLogin.hidden = !target;
+    if (target) readerLogin.href = target; else readerLogin.removeAttribute("href");
+    owner.mount($("#reader-owner"), saved && { ...saved, kind: "manual" }, (action) => {
+      // Update the current view immediately; GitHub is the source of truth on reload.
+      if (action === "delete") {
+        published.articles = published.articles.filter((row) => row.id !== id);
+        library.articles = library.articles.filter((row) => row.id !== id);
+        if (currentId === id && dialog.open) dialog.close();
+        toast("已从档案删除。");
+      } else {
+        for (const row of [...published.articles, ...library.articles]) if (row.id === id) row.read_state = action;
+      }
+      if (localStorageSafe()) save(); else render();
+    });
     const link = $("#reader-link"), href = safeUrl(article.url); link.href = href || "#"; link.textContent = href ? "打开原文 ↗" : ""; link.hidden = !href;
     $("#note-input").value = ""; renderAnnotations(article); dialog.showModal();
+  }
+  function localStorageSafe() {
+    try { return localStorage.getItem(STORAGE_KEY) !== null; } catch { return false; }
   }
   function renderAnnotations(article) {
     const root = $("#annotation-list"); root.replaceChildren();
@@ -202,7 +211,7 @@
     const draft = draftArticle(article);
     draft.highlights.push({ text: quote, note: $("#note-input").value.trim(), created_at: stamp() }); $("#note-input").value = ""; selection.removeAllRanges(); renderAnnotations(draft); save("划线已保存到本机草稿。");
   });
-  async function start() {
+  async function start(openLinkedArticle = false) {
     const [manual, automatic] = await Promise.allSettled([getJson(DATA_URL).then(normalizeLibrary), getJson("./articles/index.json").then((data) => {
       if (data.version !== 1 || !Array.isArray(data.articles)) throw new Error("Invalid article index");
       return data.articles.filter((row) => /^[0-9a-f]{12}$/.test(row?.id || "")).map((row) => ({
@@ -220,6 +229,11 @@
       if (saved) library = normalizeLibrary(JSON.parse(saved));
     } catch { toast("浏览器草稿无法读取，显示已发布版本。"); }
     updateSearch();
+    if (openLinkedArticle) {
+      const params = new URLSearchParams(location.search);
+      const id = params.get("id");
+      if (params.get("kind") === "manual" && /^[a-zA-Z0-9_-]{1,128}$/.test(id || "")) openArticle(id);
+    }
   }
-  start();
+  start(true);
 })();

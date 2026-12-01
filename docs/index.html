@@ -6,13 +6,14 @@
   <meta name="theme-color" content="#f6f3eb">
   <meta name="description" content="由 JSON 驱动、可搜索的个人公开阅读档案。">
   <title>Curioflow · 阅读档案</title>
-  <link rel="stylesheet" href="./assets/site.css?v=3">
-  <script src="./assets/app.js?v=3" defer></script>
+  <link rel="stylesheet" href="./assets/site.css?v=4">
+  <script src="./assets/owner.js?v=4" defer></script>
+  <script src="./assets/app.js?v=4" defer></script>
 </head>
 <body>
   <header class="masthead">
     <a class="wordmark" href="./">curioflow <span>/ 阅读档案</span></a>
-    <div class="masthead-actions"><span id="sync-state">正在读取公开档案…</span><a class="button quiet admin-link" href="/admin/">登录管理</a><button class="button quiet" id="export-button" type="button">导出 JSON</button><button class="button primary" id="add-button" type="button">＋ 添加文章</button></div>
+    <div class="masthead-actions"><span id="sync-state">正在读取公开档案…</span><a class="button quiet admin-link" id="owner-login" hidden>登录</a><a class="button quiet admin-link" id="owner-logout" href="/cdn-cgi/access/logout" hidden>退出登录</a><button class="button quiet" id="export-button" type="button">导出 JSON</button><button class="button primary" id="add-button" type="button">＋ 添加文章</button></div>
   </header>
   <main class="layout">
     <aside class="rail">
@@ -36,7 +37,7 @@
   </main>
   <dialog id="reader-dialog" class="reader-dialog" aria-labelledby="reader-title">
     <form method="dialog"><button class="dialog-close" aria-label="关闭">×</button></form>
-    <article class="reader-content"><p class="eyebrow" id="reader-meta"></p><h2 id="reader-title"></h2><a id="reader-link" target="_blank" rel="noopener noreferrer"></a><p><a class="button quiet admin-link" id="reader-admin" href="/admin/">管理这篇文章</a></p><p class="reader-summary" id="reader-summary"></p><div class="reader-body" id="reader-body"></div>
+    <article class="reader-content"><p class="eyebrow" id="reader-meta"></p><h2 id="reader-title"></h2><a id="reader-link" target="_blank" rel="noopener noreferrer"></a><a class="text-button" id="reader-login" hidden>登录后管理这篇文章</a><div class="owner-actions" id="reader-owner" hidden><button class="button quiet" data-owner-read type="button">标为读过</button><button class="button quiet owner-delete" data-owner-delete type="button">删除</button><span role="status"></span></div><p class="reader-summary" id="reader-summary"></p><div class="reader-body" id="reader-body"></div>
       <section class="annotations"><h3>划线与想法</h3><div id="annotation-list"></div><label for="note-input">写一条旁注</label><textarea id="note-input" rows="3" placeholder="这篇文章让你想到什么？"></textarea><div class="button-row"><button class="button quiet" id="highlight-button" type="button">保存选中文字</button><button class="button primary" id="note-button" type="button">保存旁注</button></div><p id="selection-hint">先选中正文中的一段文字，再保存划线。</p></section>
     </article>
   </dialog>

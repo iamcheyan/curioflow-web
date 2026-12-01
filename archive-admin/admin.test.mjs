@@ -60,6 +60,10 @@ test('marks state and deletes the capture body through one retried JSON commit',
   const { archive, files } = memoryArchive(seed);
   assert.equal((await archive.mutate({ kind: 'manual', id: 'manual-1', action: 'read' })).changed, true);
   assert.equal(files()['docs/data/library.json'].articles[0].read_state, 'read');
+  const [{ id }] = seed['docs/articles/index.json'].articles;
+  assert.equal((await archive.snapshot('article', id)).read_state, 'unread');
+  assert.equal((await archive.mutate({ kind: 'capture', id, action: 'read' })).changed, true);
+  assert.equal((await archive.snapshot('article', id)).read_state, 'read');
   assert.equal((await archive.mutate({ kind: 'capture', id: 'abcdef123456', action: 'delete' })).changed, true);
   assert.equal(files()['docs/articles/index.json'].articles.length, 0);
   assert.equal(files()['docs/articles/abcdef123456.json'], undefined);
@@ -75,23 +79,36 @@ async function listen(server) {
 test('requires Access identity, same-origin form posts and explicit delete confirmation', async (t) => {
   const calls = [];
   const archive = {
-    list: async () => [{ kind: 'manual', id: 'one', title: 'One', source: 's', savedAt: '2026-01-01', read_state: 'unread' }],
+    snapshot: async (kind, id) => ({ kind, id }),
     mutate: async (input) => { calls.push(input); return { changed: true }; }
   };
-  const server = createAdminServer({ origin: 'https://admin.example', publicUrl: 'https://read.example/', authenticate: async (value) => value === 'owner', archive });
+  const server = createAdminServer({ origin: 'https://admin.example', authenticate: async (value) => value === 'owner', archive });
   const port = await listen(server); t.after(() => server.close());
   const request = (path, options = {}) => fetch(`http://127.0.0.1:${port}${path}`, { redirect: 'manual', ...options });
   const owner = (path, { method = 'GET', headers = {}, body } = {}) => new Promise((resolve, reject) => {
     const req = httpRequest({ host: '127.0.0.1', port, path, method, headers: { host: 'admin.example', 'cf-access-jwt-assertion': 'owner', ...headers } }, (res) => {
-      let text = ''; res.on('data', (chunk) => { text += chunk; }); res.on('end', () => resolve({ status: res.statusCode, text }));
+      let text = ''; res.on('data', (chunk) => { text += chunk; }); res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, text }));
     });
     req.on('error', reject); req.end(body);
   });
   assert.equal((await request('/')).status, 403);
-  const home = await owner('/'); assert.equal(home.status, 200); assert.match(home.text, /One/);
+  assert.equal((await owner('/', { headers: { 'cf-access-jwt-assertion': '' } })).status, 403);
+  const home = await owner('/');
+  assert.equal(home.status, 200);
+  assert.match(home.text, /name="curioflow-owner" content="true"/);
+  assert.match(home.text, /id="article-list"/);
+  assert.equal((await owner('/assets/owner.js?v=4')).status, 200);
+  const article = await owner('/article.html?id=a1b2c3d4e5f6');
+  assert.equal(article.status, 200);
+  assert.match(article.headers['content-security-policy'], /script-src 'self' 'sha256-/);
+  assert.deepEqual(JSON.parse((await owner('/articles/a1b2c3d4e5f6.json')).text), { kind: 'article', id: 'a1b2c3d4e5f6' });
+  assert.equal((await owner('/archive-admin/server.mjs')).status, 404);
+  assert.equal((await owner('/change')).status, 405);
   assert.equal((await owner('/change', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'kind=manual&id=one&action=read' })).status, 403);
   const post = body => owner('/change', { method: 'POST', headers: { origin: 'https://admin.example', 'content-type': 'application/x-www-form-urlencoded' }, body });
   assert.equal((await post('kind=manual&id=one&action=delete')).status, 400);
-  assert.equal((await post('kind=manual&id=one&action=read')).status, 303);
+  const result = await post('kind=manual&id=one&action=read');
+  assert.equal(result.status, 200);
+  assert.deepEqual(JSON.parse(result.text), { changed: true, ok: true });
   assert.deepEqual(calls.at(-1), { kind: 'manual', id: 'one', action: 'read' });
 });
