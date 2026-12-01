@@ -73,8 +73,10 @@
       const kicker = document.createElement("div"); kicker.className = "article-kicker";
       const dot = document.createElement("i"); dot.className = "status-dot" + (article.read_state === "read" ? " read" : "");
       const source = document.createElement("span"); source.textContent = article.source || "未分类来源"; kicker.append(dot, source);
-      const title = document.createElement("a"); title.className = "article-title"; title.textContent = article.title;
-      title.href = `./article.html?${new URLSearchParams({ kind: article.capture ? "capture" : "manual", id: article.id })}`;
+      const publishedRow = article.capture || published.articles.some((row) => row.id === article.id);
+      const title = document.createElement(publishedRow ? "a" : "span"); title.className = "article-title" + (publishedRow ? "" : " draft-title"); title.textContent = article.title;
+      if (publishedRow) title.href = `./article.html?${new URLSearchParams({ kind: article.capture ? "capture" : "manual", id: article.id })}`;
+      else title.title = "本机草稿：导出并发布 JSON 后才会生成阅读页";
       main.append(kicker, title);
       if (article.summary) { const summary = document.createElement("p"); summary.className = "article-summary"; summary.textContent = article.summary; main.append(summary); }
       const foot = document.createElement("div"); foot.className = "article-foot";
