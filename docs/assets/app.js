@@ -40,7 +40,11 @@
     target.search = new URLSearchParams(params);
     return target.href;
   }
-  document.querySelectorAll('.admin-link').forEach((link) => { link.href = adminPage(); link.hidden = !link.href; });
+  document.querySelectorAll('.admin-link').forEach((link) => {
+    const target = adminPage();
+    link.hidden = !target;
+    if (target) link.href = target; else link.removeAttribute('href');
+  });
   const manualRows = () => (showDraft ? library : published).articles;
   const allRows = () => [...manualRows(), ...captures];
   const noteCount = (article) => article.notes.length + article.highlights.filter((item) => item.note).length;

@@ -94,8 +94,9 @@ function markdown(root, text) {
     $('meta').textContent = [article.source, Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('zh-CN')].filter(Boolean).join(' · ');
     const original = safeUrl(article.url);
     if (original) { $('original').href = original; $('original').hidden = false; }
-    $('manage').href = `/admin/?kind=capture&id=${id}`;
-    $('manage').hidden = false;
+    const admin = adminPage({ kind: 'capture', id });
+    $('manage').hidden = !admin;
+    if (admin) $('manage').href = admin; else $('manage').removeAttribute('href');
     markdown($('body'), article.content);
     $('status').hidden = true; $('reader').hidden = false;
   } catch (error) { $('status').textContent = error.message === '404' ? '暂时没有找到这篇文章。若刚保存，请等待 Pages 部署后刷新。' : '无法读取文章，请刷新重试。'; }
