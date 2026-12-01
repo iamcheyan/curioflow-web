@@ -1,179 +1,254 @@
 (() => {
-  "use strict";
-  const DATA_URL = "./data/library.json", STORAGE_KEY = "curioflow-static-library-v1";
-  const $ = (s) => document.querySelector(s), list = $("#article-list"), search = $("#search"), formDialog = $("#form-dialog");
-  let published = { schema_version: 1, articles: [] }, library = structuredClone(published), captures = [], searchGeneration = 0, searchTimer = 0, indexWarning = "", showDraft = false, filterStatus = "all", filterTag = "", toastTimer = 0;
-  const text = (v) => typeof v === "string" ? v : "", stamp = () => new Date().toISOString();
-  function normalizeArticle(row, index) {
-    row = row && typeof row === "object" ? row : {};
-    const entries = (values, highlight) => Array.isArray(values) ? values.map((item) => {
-      if (typeof item === "string") return highlight ? { text: item, note: "", created_at: "" } : { text: item, created_at: "" };
-      return highlight ? { text: text(item && item.text), note: text(item && item.note), created_at: text(item && item.created_at) } : { text: text(item && item.text), created_at: text(item && item.created_at) };
-    }).filter((item) => item.text) : [];
-    return { id: text(row.id) || "article-" + index, title: text(row.title) || "未命名文章", url: text(row.url), source: text(row.source), published_at: text(row.published_at), saved_at: text(row.saved_at), read_state: row.read_state === "read" ? "read" : "unread", summary: text(row.summary), body: text(row.body), tags: Array.isArray(row.tags) ? row.tags.map(text).filter(Boolean) : [], highlights: entries(row.highlights, true), notes: entries(row.notes, false) };
-  }
-  function normalizeLibrary(input) {
-    if (!input || typeof input !== "object" || !Array.isArray(input.articles)) throw new Error("需要包含 articles 数组。");
-    return { schema_version: 1, updated_at: text(input.updated_at), articles: input.articles.map(normalizeArticle) };
-  }
-  function dirty() { return JSON.stringify(library) !== JSON.stringify(published); }
-  function toast(message) {
-    const node = $("#toast"); node.textContent = message; node.classList.add("visible"); clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => node.classList.remove("visible"), 2800);
-  }
-  function save(message) {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(library)); if (message) toast(message); render(); }
-    catch (error) { toast("本机保存失败：" + (error.message || "存储空间不足")); }
-  }
-  function safeUrl(value) {
-    try { const url = new URL(value); return ["http:", "https:"].includes(url.protocol) ? url.href : ""; } catch { return ""; }
-  }
-  function date(value) {
-    if (!value) return "未注明日期";
-    const parsed = new Date(value);
-    return Number.isNaN(parsed.getTime()) ? value : new Intl.DateTimeFormat("zh-CN", { year: "numeric", month: "short", day: "numeric" }).format(parsed);
-  }
+  'use strict';
+  const DATA_URL = './data/library.json', INDEX_URL = './articles/index.json';
+  const STORAGE_KEY = "curioflow-static-library-v1";
+  const $ = (selector) => document.querySelector(selector);
   const owner = window.curioflowOwner;
-  const login = owner.loginUrl();
-  if (login) { $("#owner-login").href = login; $("#owner-login").hidden = false; }
-  $("#owner-logout").hidden = !owner.signedIn;
-  const manualRows = () => (showDraft ? library : published).articles;
-  const allRows = () => [...manualRows(), ...captures];
-  const noteCount = (article) => article.notes.length + article.highlights.filter((item) => item.note).length;
-  function tags() { return Array.from(new Set(manualRows().flatMap((article) => article.tags))).sort((a, b) => a.localeCompare(b, "zh-CN")); }
-  function tagButton(tag, className) {
-    const button = document.createElement("button"); button.type = "button"; button.className = className + (tag === filterTag ? " active" : ""); button.textContent = tag;
-    button.addEventListener("click", () => { filterTag = filterTag === tag ? "" : tag; render(); }); return button;
-  }
-  function visible() {
-    const needle = search.value.trim().toLocaleLowerCase();
-    return allRows().filter((article) => {
-      if (filterStatus !== "all" && article.read_state !== filterStatus) return false;
-      if (filterTag && !article.tags.includes(filterTag)) return false;
-      const haystack = [article.title, article.source, article.summary, article.body, article.tags.join(" "), article.notes.map((n) => n.text).join(" "), article.highlights.map((h) => h.text + " " + h.note).join(" ")].join(" ").toLocaleLowerCase();
-      return !needle || haystack.includes(needle);
-    }).sort((a, b) => {
-      const newest = (b.saved_at || b.published_at).localeCompare(a.saved_at || a.published_at);
-      const order = $("#sort-order").value;
-      if (order === "source") return a.source.localeCompare(b.source, "zh-CN") || newest;
-      return order === "oldest" ? -newest : newest;
-    });
-  }
-  function render() {
-    const articles = allRows(), unread = articles.filter((a) => a.read_state === "unread").length;
-    $("#total-count").textContent = String(articles.length); $("#unread-count").textContent = String(unread); $("#note-count").textContent = String(articles.reduce((sum, a) => sum + noteCount(a), 0));
-    $("#all-nav-count").textContent = String(articles.length); $("#unread-nav-count").textContent = String(unread); $("#read-nav-count").textContent = String(articles.length - unread);
-    document.querySelectorAll("[data-status]").forEach((button) => button.classList.toggle("active", button.dataset.status === filterStatus));
-    $("#tag-list").replaceChildren(...tags().map((tag) => tagButton(tag, "tag-chip")));
-    const rows = visible(); list.replaceChildren();
-    rows.forEach((article) => {
-      const row = document.createElement("article"); row.className = "article-row";
-      const time = document.createElement("time"); time.className = "article-date"; time.textContent = date(article.saved_at || article.published_at);
-      const main = document.createElement("div"); main.className = "article-main";
-      const kicker = document.createElement("div"); kicker.className = "article-kicker";
-      const dot = document.createElement("i"); dot.className = "status-dot" + (article.read_state === "read" ? " read" : "");
-      const source = document.createElement("span"); source.textContent = article.source || "未分类来源"; kicker.append(dot, source);
-      const publishedRow = article.capture || published.articles.some((row) => row.id === article.id);
-      const title = document.createElement(publishedRow ? "a" : "span"); title.className = "article-title" + (publishedRow ? "" : " draft-title"); title.textContent = article.title;
-      if (publishedRow) title.href = `./article.html?${new URLSearchParams({ kind: article.capture ? "capture" : "manual", id: article.id })}`;
-      else title.title = "本机草稿：导出并发布 JSON 后才会生成阅读页";
-      main.append(kicker, title);
-      if (article.summary) { const summary = document.createElement("p"); summary.className = "article-summary"; summary.textContent = article.summary; main.append(summary); }
-      const foot = document.createElement("div"); foot.className = "article-foot";
-      const group = document.createElement("div"); group.className = "article-tags"; article.tags.forEach((tag) => group.append(tagButton(tag, "article-tag")));
-      const count = document.createElement("span"); count.className = "article-note-count"; count.textContent = article.capture ? "扩展收藏" : noteCount(article) ? noteCount(article) + " 条笔记" : "";
-      foot.append(group, count); main.append(foot); row.append(time, main); list.append(row);
-    });
-    $("#empty-state").hidden = rows.length > 0; list.hidden = rows.length === 0;
-    $("#empty-title").textContent = articles.length ? "没有找到文章" : "档案还空着";
-    $("#empty-copy").textContent = articles.length ? "试试其他关键词，或清除筛选。" : "添加一篇文章，或者导入 JSON 档案。";
-    $("#result-count").textContent = rows.length + " / " + articles.length + " 篇";
-    $("#draft-notice").hidden = !showDraft && !dirty();
-    $("#draft-label").textContent = showDraft ? "正在查看本机草稿，可能与公开档案不同。" : "此浏览器有未发布的草稿。";
-    $("#draft-switch").textContent = showDraft ? "返回公开档案" : "查看本机草稿";
-    $("#sync-state").textContent = indexWarning || (showDraft ? "本机草稿" : "已载入 GitHub 档案");
-    $("#active-filters").replaceChildren(); if (filterTag) $("#active-filters").append(tagButton(filterTag, "tag-chip"));
-  }
-  function exportJson() {
-    const blob = new Blob([JSON.stringify({ ...library, updated_at: stamp() }, null, 2) + "\n"], { type: "application/json" }), url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a"); anchor.href = url; anchor.download = "library.json"; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-    toast("已导出。替换 docs/data/library.json 并 push 后，其他设备才能看到。");
-  }
-  async function importJson(file) {
-    try { library = normalizeLibrary(JSON.parse(await file.text())); showDraft = true; save("JSON 已载入本机草稿。"); }
-    catch (error) { toast("导入失败：" + (error.message || "JSON 无法读取")); }
-  }
-  function addArticle(event) {
-    event.preventDefault(); const values = new FormData(event.currentTarget), title = text(values.get("title")).trim(), url = text(values.get("url")).trim();
-    if (!title) return; if (url && !safeUrl(url)) { toast("链接必须以 http:// 或 https:// 开头。"); return; }
-    library.articles.unshift({ id: "article-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7), title, url, source: text(values.get("source")).trim(), published_at: "", saved_at: stamp(), read_state: "unread", summary: text(values.get("summary")).trim(), body: text(values.get("body")).trim(), tags: text(values.get("tags")).split(/[，,]/).map((tag) => tag.trim()).filter(Boolean), highlights: [], notes: [] });
-    showDraft = true; event.currentTarget.reset(); formDialog.close(); save("文章已存入本机 JSON 草稿。");
-  }
-  async function getJson(url, signal) {
-    const response = await fetch(url, { cache: "no-store", signal });
-    if (!response.ok) throw new Error("HTTP " + response.status);
-    return response.json();
-  }
-  let bodySearch;
-  function updateSearch() {
-    clearTimeout(searchTimer);
-    bodySearch?.abort();
-    const generation = ++searchGeneration;
-    $("#search-state").textContent = "";
-    render();
-    if (!search.value.trim()) return;
-    searchTimer = setTimeout(async () => {
-      const controller = new AbortController(); bodySearch = controller;
-      const queue = captures.filter((row) => !row.bodyLoaded);
-      if (!queue.length) return;
-      let failures = 0;
-      $("#search-state").textContent = "正在搜索收藏正文…";
-      await Promise.all(Array.from({ length: Math.min(5, queue.length) }, async () => {
-        while (queue.length && !controller.signal.aborted) {
-          const row = queue.shift();
-          try {
-            const article = await getJson(`./articles/${row.id}.json`, controller.signal);
-            if (article.id !== row.id || typeof article.content !== "string") throw new Error("Invalid capture");
-            row.body = article.content; row.bodyLoaded = true;
-          } catch { failures++; }
-        }
-      }));
-      if (generation !== searchGeneration) return;
-      $("#search-state").textContent = failures ? "部分收藏正文暂时无法搜索。" : "";
-      render();
-    }, 250);
-  }
-  search.addEventListener("input", updateSearch);
-  $("#sort-order").addEventListener("change", render);
-  document.querySelectorAll("[data-status]").forEach((button) => button.addEventListener("click", () => { filterStatus = button.dataset.status; render(); }));
-  $("#add-button").addEventListener("click", () => formDialog.showModal()); $("#empty-add").addEventListener("click", () => formDialog.showModal());
-  $("#form-close").addEventListener("click", () => formDialog.close()); $("#form-cancel").addEventListener("click", () => formDialog.close()); $("#article-form").addEventListener("submit", addArticle);
-  $("#export-button").addEventListener("click", exportJson); $("#import-button").addEventListener("click", () => $("#import-file").click());
-  $("#import-file").addEventListener("change", (event) => { const file = event.target.files[0]; if (file) importJson(file); event.target.value = ""; });
-  $("#reset-button").addEventListener("click", () => {
-    if (!confirm("丢弃本机草稿并重新读取 GitHub 上发布的 JSON？")) return;
-    try { localStorage.removeItem(STORAGE_KEY); } catch { toast("无法清除浏览器草稿。"); return; }
-    library = structuredClone(published); showDraft = false; filterStatus = "all"; filterTag = ""; search.value = ""; render();
-    void start();
+  const state = { published: [], library: [], captures: [], source: '', read: 'all', view: 'library', q: '' };
+  const text = (value) => typeof value === 'string' ? value : '';
+  const el = (tag, className, content) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (content !== undefined) node.textContent = content;
+    return node;
+  };
+  const normalize = (row, index, kind) => ({
+    kind,
+    id: text(row.id) || `${kind}-${index}`,
+    title: text(row.title) || 'Untitled',
+    url: text(row.url),
+    source: text(row.source) || (() => { try { return new URL(row.url).hostname; } catch { return 'Uncategorized'; } })(),
+    date: text(kind === 'manual' ? row.saved_at || row.published_at : row.savedAt),
+    summary: text(kind === 'manual' ? row.summary : row.excerpt),
+    body: text(kind === 'manual' ? row.body : ''),
+    read: row.read_state === 'read',
+    tags: Array.isArray(row.tags) ? row.tags.filter((tag) => typeof tag === 'string') : [],
+    notes: Array.isArray(row.notes) ? row.notes.length : 0,
+    highlights: Array.isArray(row.highlights) ? row.highlights.length : 0
   });
-  async function start() {
-    const [manual, automatic] = await Promise.allSettled([getJson(DATA_URL).then(normalizeLibrary), getJson("./articles/index.json").then((data) => {
-      if (data.version !== 1 || !Array.isArray(data.articles)) throw new Error("Invalid article index");
-      return data.articles.filter((row) => /^[0-9a-f]{12}$/.test(row?.id || "")).map((row) => ({
-        ...normalizeArticle({ id: row.id, url: row.url, title: row.title, source: row.source, summary: row.excerpt, saved_at: row.savedAt, read_state: row.read_state }),
-        capture: true, bodyLoaded: false
-      }));
-    })]);
-    indexWarning = "";
-    if (manual.status === "fulfilled") { published = manual.value; library = structuredClone(published); }
-    else indexWarning = "手工档案暂时无法载入";
-    if (automatic.status === "fulfilled") captures = automatic.value;
-    else indexWarning = indexWarning ? "档案暂时无法载入" : "扩展收藏暂时无法载入";
+  const normalizeLibrary = (data) => {
+    if (!data || !Array.isArray(data.articles)) throw new Error('Invalid library');
+    return data.articles.map((row, index) => normalize(row, index, 'manual'));
+  };
+  const draftRows = () => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) library = normalizeLibrary(JSON.parse(saved));
-    } catch { toast("浏览器草稿无法读取，显示已发布版本。"); }
-    updateSearch();
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (!stored) return null;
+      const data = JSON.parse(stored);
+      if (!data || !Array.isArray(data.articles)) return null;
+      return data.articles.map((row, index) => normalize(row, index, 'manual'));
+    } catch { return null; }
+  };
+  const publishedIds = () => new Set(state.published.map((row) => `${row.kind}:${row.id}`));
+  const allRows = () => [...state.library, ...state.captures];
+  const sourceName = (row) => row.source || 'Uncategorized';
+  const dateLabel = (value) => {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(date);
+  };
+  const minutes = (row) => Math.max(1, Math.ceil((row.body || row.summary).replace(/\s+/g, ' ').length / 900));
+
+  function queryFromLocation() {
+    const params = new URLSearchParams(location.search);
+    state.source = params.get('source') || '';
+    state.view = params.get('view') === 'highlights' ? 'highlights' : 'library';
+    state.read = ['read', 'unread'].includes(params.get('read')) ? params.get('read') : 'all';
+    state.q = params.get('q') || '';
+    $('#search').value = state.q;
   }
-  start();
+  function pushState(patch) {
+    Object.assign(state, patch);
+    const params = new URLSearchParams();
+    if (state.source) params.set('source', state.source);
+    if (state.view !== 'library') params.set('view', state.view);
+    if (state.read !== 'all') params.set('read', state.read);
+    if (state.q) params.set('q', state.q);
+    history.replaceState(null, '', `${location.pathname}${params.size ? `?${params}` : ''}`);
+    renderAll();
+  }
+  const matches = (row) => {
+    if (state.source && sourceName(row) !== state.source) return false;
+    if (state.read === 'read' && !row.read) return false;
+    if (state.read === 'unread' && row.read) return false;
+    if (state.view === 'highlights' && !row.notes && !row.highlights) return false;
+    if (!state.q) return true;
+    const needle = state.q.toLocaleLowerCase();
+    return [row.title, row.source, row.summary, row.tags.join(' '), row.body].join(' ').toLocaleLowerCase().includes(needle);
+  };
+  const rows = () => allRows().filter(matches).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+  function notice(message) {
+    const box = $('#notice');
+    $('#notice-text').textContent = message;
+    box.hidden = false;
+    clearTimeout(notice.timer);
+    notice.timer = setTimeout(() => { box.hidden = true; }, 5000);
+  }
+
+  function renderSidebar() {
+    const list = $('#source-list'); list.replaceChildren();
+    const groups = new Map();
+    for (const row of allRows()) {
+      const name = sourceName(row);
+      const group = groups.get(name) || { total: 0, unread: 0 };
+      group.total += 1;
+      if (!row.read) group.unread += 1;
+      groups.set(name, group);
+    }
+    const entries = [...groups.entries()].sort((a, b) => b[1].total - a[1].total || a[0].localeCompare(b[0]));
+    for (const [name, group] of entries) {
+      const row = el('div', `feedSideRow${name === state.source ? ' active' : ''}`);
+      const link = el('a', 'feedSideLink');
+      link.href = `./?source=${encodeURIComponent(name)}`;
+      link.addEventListener('click', (event) => { event.preventDefault(); pushState({ source: name, view: 'library' }); });
+      const body = el('span', 'feedSideText');
+      body.append(el('span', '', name));
+      const meta = el('span', 'feedSideMeta');
+      if (group.unread) meta.append(el('strong', 'feedSideCount', String(group.unread)));
+      link.append(body, meta);
+      row.append(link);
+      list.append(row);
+    }
+    const totals = allRows();
+    $('#feeds-count').textContent = String(entries.length);
+    $('#nav-unread').textContent = String(totals.filter((row) => !row.read).length);
+    $('#nav-read').textContent = String(totals.filter((row) => row.read).length);
+    $('#nav-highlights').textContent = String(totals.filter((row) => row.notes || row.highlights).length);
+    document.querySelectorAll('.navList a').forEach((link) => {
+      const view = link.dataset.view;
+      const active = view === 'library' ? state.view === 'library' && !state.source && state.read === 'all'
+        : view === 'highlights' ? state.view === 'highlights'
+        : view === state.read;
+      link.classList.toggle('active', active);
+    });
+    $('#feeds-heading').classList.toggle('active', !state.source && state.view === 'library');
+  }
+
+  function renderList() {
+    const list = $('#feed-list'); list.replaceChildren();
+    const visible = rows();
+    const ids = publishedIds();
+    for (const row of visible) {
+      const item = el('article', `feedItem${row.read ? ' isRead' : ''}`);
+      const isPublished = ids.has(`${row.kind}:${row.id}`) || row.kind === 'capture';
+      const href = `./article.html?${new URLSearchParams({ kind: row.kind, id: row.id })}`;
+      const main = document.createElement(isPublished ? 'a' : 'div');
+      main.className = 'feedItemMain';
+      if (isPublished) main.href = href;
+      const byline = el('div', 'itemByline feedItemByline');
+      byline.append(el('span', 'tag', 'Article'));
+      byline.append(el('strong', '', sourceName(row)));
+      byline.append(el('span', 'itemDateDivider', '·'));
+      byline.append(el('span', 'itemDate', dateLabel(row.date)));
+      if (!isPublished) byline.append(el('span', 'tag', 'Draft'));
+      if (row.read) {
+        byline.append(el('span', 'readProgressLabel isRead', '✓ Read'));
+      } else {
+        const unread = el('span', 'readProgressLabel isUnread');
+        unread.append(el('span', 'unreadDot'));
+        byline.append(unread);
+      }
+      byline.append(el('span', 'readTime', `${minutes(row)} min`));
+      main.append(byline, el('h2', '', row.title));
+      if (row.summary) main.append(el('p', '', row.summary));
+      item.append(main);
+      list.append(item);
+    }
+    $('#empty-state').hidden = visible.length > 0;
+    list.hidden = visible.length === 0;
+    const heading = state.view === 'highlights' ? 'Highlights' : state.source || 'Library';
+    $('#page-heading').textContent = heading;
+    $('#mobile-page-title').textContent = heading;
+    $('#result-count').textContent = `${visible.length} of ${allRows().length}`;
+    document.querySelectorAll('.chips a').forEach((link) => link.classList.toggle('active', link.dataset.read === state.read));
+  }
+
+  function renderAll() { renderSidebar(); renderList(); }
+
+  async function load() {
+    queryFromLocation();
+    const [manual, index] = await Promise.allSettled([
+      fetch(DATA_URL, { cache: 'no-store' }).then((response) => response.ok ? response.json() : Promise.reject()),
+      fetch(INDEX_URL, { cache: 'no-store' }).then((response) => response.ok ? response.json() : Promise.reject())
+    ]);
+    const published = manual.status === 'fulfilled' ? normalizeLibrary(manual.value) : [];
+    state.published = published;
+    const drafts = draftRows();
+    if (drafts) {
+      const byId = new Map(drafts.map((row) => [row.id, row]));
+      const publishedIds = new Set(published.map((row) => row.id));
+      state.library = published.map((row) => {
+        const draft = byId.get(row.id);
+        return draft ? { ...draft, read: row.read } : row;
+      }).concat(drafts.filter((row) => !publishedIds.has(row.id)));
+    } else state.library = published;
+    state.captures = index.status === 'fulfilled' && Array.isArray(index.value.articles)
+      ? index.value.articles.filter((row) => /^[0-9a-f]{12}$/.test(row?.id || '')).map((row, i) => normalize(row, i, 'capture'))
+      : [];
+    renderAll();
+  }
+
+  function setupOwner() {
+    const login = owner.loginUrl();
+    if (login) { $('#owner-login').href = login; $('#owner-login').hidden = false; }
+    $('#owner-logout').hidden = !owner.signedIn;
+  }
+
+  function setupEvents() {
+    $('#search').addEventListener('input', (event) => pushState({ q: event.target.value.trim() }));
+    $('#search-form').addEventListener('submit', (event) => event.preventDefault());
+    document.querySelectorAll('.chips a').forEach((link) => link.addEventListener('click', (event) => {
+      event.preventDefault(); pushState({ read: link.dataset.read, view: 'library' });
+    }));
+    document.querySelectorAll('.navList a').forEach((link) => link.addEventListener('click', (event) => {
+      event.preventDefault();
+      const view = link.dataset.view;
+      pushState(view === 'highlights' ? { view: 'highlights', read: 'all', source: '' }
+        : view === 'library' ? { view: 'library', read: 'all', source: '' }
+        : { view: 'library', read: view, source: '' });
+    }));
+    $('#feeds-heading').addEventListener('click', (event) => { event.preventDefault(); pushState({ source: '', view: 'library' }); });
+    $('#sources-collapse').addEventListener('click', () => {
+      const open = $('#sources-collapse').getAttribute('aria-expanded') === 'true';
+      $('#sources-collapse').setAttribute('aria-expanded', String(!open));
+      $('#sources-body').hidden = open;
+      $('#sources-collapse .sideGroupChevron').classList.toggle('isOpen', !open);
+    });
+    const shell = $('#app-shell');
+    const closeMenu = () => shell.classList.remove('isSidebarOpen');
+    $('#sidebar-toggle').addEventListener('click', () => shell.classList.toggle('isSidebarOpen'));
+    $('#sidebar-scrim').addEventListener('click', closeMenu);
+    $('#notice-close').addEventListener('click', () => { $('#notice').hidden = true; });
+    $('#add-button').addEventListener('click', () => $('#add-dialog').showModal());
+    $('#mobile-add').addEventListener('click', () => $('#add-dialog').showModal());
+    $('#add-close').addEventListener('click', () => $('#add-dialog').close());
+    $('#add-cancel').addEventListener('click', () => $('#add-dialog').close());
+    $('#add-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const values = new FormData(event.currentTarget);
+      const title = text(values.get('title')).trim();
+      if (!title) return;
+      const row = {
+        kind: 'manual', id: `article-${Date.now().toString(36)}`, title,
+        url: text(values.get('url')).trim(), source: text(values.get('source')).trim() || 'Manual',
+        date: new Date().toISOString(), summary: text(values.get('summary')).trim(), body: text(values.get('body')).trim(),
+        read: false, tags: [], notes: 0, highlights: 0
+      };
+      let draft;
+      try { draft = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{"schema_version":1,"articles":[]}'); } catch { draft = { schema_version: 1, articles: [] }; }
+      if (!Array.isArray(draft.articles)) draft.articles = [];
+      draft.articles.unshift({
+        id: row.id, title: row.title, url: row.url, source: row.source, saved_at: row.date,
+        read_state: 'unread', summary: row.summary, body: row.body, tags: [], notes: [], highlights: []
+      });
+      draft.updated_at = new Date().toISOString();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(draft));
+      state.library = normalizeLibrary(draft);
+      event.currentTarget.reset(); $('#add-dialog').close(); notice('Saved as a local draft.'); renderAll();
+    });
+  }
+
+  setupOwner();
+  setupEvents();
+  load().catch(() => notice('Could not load the archive. Refresh to try again.'));
 })();

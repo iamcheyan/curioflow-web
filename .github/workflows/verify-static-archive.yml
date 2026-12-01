@@ -9,6 +9,9 @@ on:
       - 'docs/index.html'
       - 'docs/article.html'
       - 'docs/assets/**'
+      - 'src/app/*.css'
+      - 'public/fonts/**'
+      - 'scripts/build-static-archive.mjs'
       - 'archive-admin/**'
       - 'extensions/save-to-static-archive/**'
       - '.github/workflows/verify-static-archive.yml'
@@ -29,5 +32,6 @@ jobs:
       - run: npm ci --ignore-scripts --prefix capture-service
       - run: npm test --prefix capture-service
       - run: node --test archive-admin/*.test.mjs
+      - run: node scripts/build-static-archive.mjs
       - run: find extensions/save-to-static-archive docs/assets -type f \( -name '*.js' -o -name '*.mjs' \) -exec node --check {} \;
       - run: node --test extensions/save-to-static-archive/*.test.mjs

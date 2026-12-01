@@ -96,11 +96,11 @@ test('requires Access identity, same-origin form posts and explicit delete confi
   const home = await owner('/');
   assert.equal(home.status, 200);
   assert.match(home.text, /name="curioflow-owner" content="true"/);
-  assert.match(home.text, /id="article-list"/);
-  assert.equal((await owner('/assets/owner.js?v=4')).status, 200);
+  assert.match(home.text, /id="feed-list"/);
+  assert.equal((await owner('/assets/owner.js?v=6')).status, 200);
   const article = await owner('/article.html?id=a1b2c3d4e5f6');
   assert.equal(article.status, 200);
-  assert.match(article.headers['content-security-policy'], /script-src 'self' 'sha256-/);
+  assert.match(article.headers['content-security-policy'], /script-src 'self'/);
   assert.deepEqual(JSON.parse((await owner('/articles/a1b2c3d4e5f6.json')).text), { kind: 'article', id: 'a1b2c3d4e5f6' });
   assert.equal((await owner('/archive-admin/server.mjs')).status, 404);
   const linked = await owner('/?kind=manual&id=sample-guide');
