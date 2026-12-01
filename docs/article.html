@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>阅读 · Curioflow</title>
+<style>
+:root{color-scheme:light;--paper:#f6f3eb;--ink:#24241f;--rule:#d9d5ca;--accent:#8b4030;--muted:#655e52;--serif:Georgia,"Noto Serif SC",Songti SC,serif}*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.7 system-ui,sans-serif}header{border-bottom:1px solid var(--rule);padding:8px clamp(18px,5vw,56px)}header a{display:inline-flex;min-height:44px;align-items:center;font:700 17px var(--serif)}main{max-width:760px;margin:auto;padding:clamp(32px,7vw,85px) clamp(20px,5vw,50px);overflow-wrap:anywhere}a{color:var(--accent);text-underline-offset:4px}h1{font:500 clamp(32px,6vw,58px)/1.16 var(--serif);letter-spacing:-.035em;margin:10px 0 18px}#meta{color:var(--muted);font-size:13px;letter-spacing:.035em}#body{border-top:1px solid var(--rule);margin-top:25px;padding-top:12px;font:clamp(17px,3vw,20px)/1.9 var(--serif)}#body h2,#body h3{line-height:1.4}#body p{white-space:pre-line}blockquote{border-left:2px solid var(--rule);margin:1em 0;padding:0 1em;color:var(--muted)}pre{overflow:auto;background:#eee9de;padding:12px;font-size:.75em}img{max-width:100%;height:auto}footer{border-top:1px solid var(--rule);margin-top:32px;padding-top:12px;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<header><a href="./">← Curioflow 阅读档案</a></header>
+<main>
+<p id="status" role="status">正在加载文章…</p>
+<article id="reader" hidden><p id="meta"></p><h1 id="title"></h1><a id="original" target="_blank" rel="noopener noreferrer" hidden>打开原文 ↗</a><div id="body"></div><footer>公开保存的文章快照 · 由 JSON 提供</footer></article>
+</main>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const create = (tag, text) => { const element = document.createElement(tag); if (text) element.textContent = text; return element; };
+function safeUrl(raw, image = false) {
+  try { const u = new URL(raw); return (u.protocol === 'https:' || (!image && u.protocol === 'http:')) && !u.username && !u['pass' + 'word'] ? u.href : ''; } catch { return ''; }
+}
+function inline(parent, text) {
+  const tokens = /(!?)\[([^\]\n]*)\]\(([^)\s]+)\)|`([^`\n]+)`|\*\*([^*\n]+)\*\*|\*([^*\n]+)\*/g;
+  let offset = 0;
+  for (const match of text.matchAll(tokens)) {
+    parent.append(text.slice(offset, match.index));
+    const [, image, label, raw, code, bold, emphasis] = match;
+    if (raw) {
+      const href = safeUrl(raw, Boolean(image));
+      if (href && image) {
+        const img = create('img'); img.src = href; img.alt = label; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer'; parent.append(img);
+      } else if (href) {
+        const a = create('a', label); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; parent.append(a);
+      } else parent.append(label);
+    } else parent.append(code ? create('code', code) : bold ? create('strong', bold) : create('em', emphasis));
+    offset = match.index + match[0].length;
+  }
+  parent.append(text.slice(offset));
+}
+function markdown(root, text) {
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  const heading = /^(#{1,6})\s+(.+)$/;
+  const bullet = /^\s*([-+*]|\d+\.)\s+(.+)$/;
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i++];
+    if (!line.trim()) continue;
+    if (/^\s*```/.test(line)) {
+      const code = []; while (i < lines.length && !/^\s*```/.test(lines[i])) code.push(lines[i++]);
+      if (i < lines.length) i++;
+      const pre = create('pre'); pre.append(create('code', code.join('\n'))); root.append(pre); continue;
+    }
+    const head = line.match(heading);
+    if (head) { const h = create('h' + Math.min(6, head[1].length + 1)); inline(h, head[2]); root.append(h); continue; }
+    if (bullet.test(line)) {
+      const ordered = /^\d/.test(line.match(bullet)[1]);
+      const list = create(ordered ? 'ol' : 'ul'); let next = line;
+      while (next) {
+        const li = create('li'); inline(li, next.match(bullet)[2]); list.append(li);
+        next = bullet.test(lines[i] || '') && /^\d/.test(lines[i].match(bullet)[1]) === ordered ? lines[i++] : '';
+      }
+      root.append(list); continue;
+    }
+    if (line.startsWith('>')) {
+      let quote = line.replace(/^>\s?/, '');
+      while (lines[i]?.startsWith('>')) quote += '\n' + lines[i++].replace(/^>\s?/, '');
+      const block = create('blockquote'), p = create('p'); inline(p, quote); block.append(p); root.append(block); continue;
+    }
+    let paragraph = line;
+    while (lines[i]?.trim() && !heading.test(lines[i]) && !bullet.test(lines[i]) && !/^\s*```|^>/.test(lines[i])) paragraph += '\n' + lines[i++];
+    const p = create('p'); inline(p, paragraph); root.append(p);
+  }
+}
+(async () => {
+  const id = new URLSearchParams(location.search).get('id');
+  if (!/^[0-9a-f]{12}$/.test(id || '')) { $('status').textContent = '文章链接不完整。请从阅读档案打开文章。'; return; }
+  try {
+    const response = await fetch(`./articles/${id}.json`, { cache: 'no-store' });
+    if (!response.ok) throw new Error(String(response.status));
+    const article = await response.json();
+    if (article.id !== id || typeof article.title !== 'string' || typeof article.content !== 'string') throw new Error('invalid');
+    $('title').textContent = article.title; document.title = `${article.title} · Curioflow`;
+    const date = new Date(article.savedAt);
+    $('meta').textContent = [article.source, Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('zh-CN')].filter(Boolean).join(' · ');
+    const original = safeUrl(article.url);
+    if (original) { $('original').href = original; $('original').hidden = false; }
+    markdown($('body'), article.content);
+    $('status').hidden = true; $('reader').hidden = false;
+  } catch (error) { $('status').textContent = error.message === '404' ? '暂时没有找到这篇文章。若刚保存，请等待 Pages 部署后刷新。' : '无法读取文章，请刷新重试。'; }
+})();
+</script>
+</body>
+</html>
