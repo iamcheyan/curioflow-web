@@ -1,7 +1,16 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-01T03:45:50.524Z",
+  "updatedAt": "2026-12-01T03:45:53.821Z",
   "articles": [
+    {
+      "id": "c7c1520ae5c3",
+      "url": "https://science.nasa.gov/earth/earth-observatory/shivelyuch-socked-in/",
+      "title": "Shivelyuch Socked In - NASA Science",
+      "excerpt": "2 min readImage of the Day for November 27, 2026A cloud layer encircled the flanks of the volcano on the Kamchatka Peninsula but left its restless summit caldera in view.NASA Earth ObservatoryNov 27, 2026Article View more Images of the Day: In the same way that Shivelyuch (also called Shiveluch) fre",
+      "savedAt": "2026-12-01T03:45:53.821Z",
+      "source": "science.nasa.gov",
+      "file": "articles/c7c1520ae5c3.json"
+    },
     {
       "id": "8aa77721f172",
       "url": "https://science.nasa.gov/earth/earth-observatory/alpenglow-bathes-himalayas-in-gold/",
