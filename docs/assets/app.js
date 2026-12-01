@@ -2,7 +2,7 @@
   "use strict";
   const DATA_URL = "./data/library.json", STORAGE_KEY = "curioflow-static-library-v1";
   const $ = (s) => document.querySelector(s), list = $("#article-list"), search = $("#search"), dialog = $("#reader-dialog"), formDialog = $("#form-dialog");
-  let published = { schema_version: 1, articles: [] }, library = published, filterStatus = "all", filterTag = "", currentId = "", toastTimer = 0;
+  let published = { schema_version: 1, articles: [] }, library = structuredClone(published), captures = [], searchGeneration = 0, searchTimer = 0, indexWarning = "", filterStatus = "all", filterTag = "", currentId = "", toastTimer = 0;
   const text = (v) => typeof v === "string" ? v : "", stamp = () => new Date().toISOString();
   function normalizeArticle(row, index) {
     row = row && typeof row === "object" ? row : {};
@@ -41,17 +41,22 @@
   }
   function visible() {
     const needle = search.value.trim().toLocaleLowerCase();
-    return library.articles.filter((article) => {
+    return [...library.articles, ...captures].filter((article) => {
       if (filterStatus !== "all" && article.read_state !== filterStatus) return false;
       if (filterTag && !article.tags.includes(filterTag)) return false;
       const haystack = [article.title, article.source, article.summary, article.body, article.tags.join(" "), article.notes.map((n) => n.text).join(" "), article.highlights.map((h) => h.text + " " + h.note).join(" ")].join(" ").toLocaleLowerCase();
       return !needle || haystack.includes(needle);
-    }).sort((a, b) => (b.saved_at || b.published_at).localeCompare(a.saved_at || a.published_at));
+    }).sort((a, b) => {
+      const newest = (b.saved_at || b.published_at).localeCompare(a.saved_at || a.published_at);
+      const order = $("#sort-order").value;
+      if (order === "source") return a.source.localeCompare(b.source, "zh-CN") || newest;
+      return order === "oldest" ? -newest : newest;
+    });
   }
   function render() {
-    const articles = library.articles, unread = articles.filter((a) => a.read_state === "unread").length;
+    const articles = [...library.articles, ...captures], unread = library.articles.filter((a) => a.read_state === "unread").length;
     $("#total-count").textContent = String(articles.length); $("#unread-count").textContent = String(unread); $("#note-count").textContent = String(articles.reduce((sum, a) => sum + noteCount(a), 0));
-    $("#all-nav-count").textContent = String(articles.length); $("#unread-nav-count").textContent = String(unread); $("#read-nav-count").textContent = String(articles.length - unread);
+    $("#all-nav-count").textContent = String(articles.length); $("#unread-nav-count").textContent = String(unread); $("#read-nav-count").textContent = String(library.articles.length - unread);
     document.querySelectorAll("[data-status]").forEach((button) => button.classList.toggle("active", button.dataset.status === filterStatus));
     $("#tag-list").replaceChildren(...tags().map((tag) => tagButton(tag, "tag-chip")));
     const rows = visible(); list.replaceChildren();
@@ -60,21 +65,23 @@
       const time = document.createElement("time"); time.className = "article-date"; time.textContent = date(article.saved_at || article.published_at);
       const main = document.createElement("div"); main.className = "article-main";
       const kicker = document.createElement("div"); kicker.className = "article-kicker";
-      const dot = document.createElement("i"); dot.className = "status-dot" + (article.read_state === "read" ? " read" : "");
+      const dot = document.createElement("i"); dot.className = "status-dot" + (article.capture ? " capture" : article.read_state === "read" ? " read" : "");
       const source = document.createElement("span"); source.textContent = article.source || "未分类来源"; kicker.append(dot, source);
-      const title = document.createElement("button"); title.type = "button"; title.className = "article-title"; title.textContent = article.title; title.addEventListener("click", () => openArticle(article.id));
+      const title = document.createElement(article.capture ? "a" : "button"); title.className = "article-title"; title.textContent = article.title;
+      if (article.capture) title.href = `./article.html?id=${article.id}`;
+      else { title.type = "button"; title.addEventListener("click", () => openArticle(article.id)); }
       main.append(kicker, title);
       if (article.summary) { const summary = document.createElement("p"); summary.className = "article-summary"; summary.textContent = article.summary; main.append(summary); }
       const foot = document.createElement("div"); foot.className = "article-foot";
       const group = document.createElement("div"); group.className = "article-tags"; article.tags.forEach((tag) => group.append(tagButton(tag, "article-tag")));
-      const count = document.createElement("span"); count.className = "article-note-count"; count.textContent = noteCount(article) ? noteCount(article) + " 条笔记" : "";
+      const count = document.createElement("span"); count.className = "article-note-count"; count.textContent = article.capture ? "扩展收藏" : noteCount(article) ? noteCount(article) + " 条笔记" : "";
       foot.append(group, count); main.append(foot); row.append(time, main); list.append(row);
     });
     $("#empty-state").hidden = rows.length > 0; list.hidden = rows.length === 0;
     $("#empty-title").textContent = articles.length ? "没有找到文章" : "档案还空着";
     $("#empty-copy").textContent = articles.length ? "试试其他关键词，或清除筛选。" : "添加一篇文章，或者导入 JSON 档案。";
     $("#result-count").textContent = rows.length + " / " + articles.length + " 篇";
-    $("#draft-notice").hidden = !dirty(); $("#sync-state").textContent = dirty() ? "本机有未发布修改" : "已载入 GitHub 档案";
+    $("#draft-notice").hidden = !dirty(); $("#sync-state").textContent = indexWarning || (dirty() ? "本机有未发布修改" : "已载入 GitHub 档案");
     $("#active-filters").replaceChildren(); if (filterTag) $("#active-filters").append(tagButton(filterTag, "tag-chip"));
   }
   const current = () => library.articles.find((article) => article.id === currentId);
@@ -97,7 +104,7 @@
     if (!root.childElementCount) { const empty = document.createElement("p"); empty.textContent = "还没有划线或旁注。"; root.append(empty); }
   }
   function exportJson() {
-    library.updated_at = stamp(); const blob = new Blob([JSON.stringify(library, null, 2) + "\n"], { type: "application/json" }), url = URL.createObjectURL(blob);
+    const blob = new Blob([JSON.stringify({ ...library, updated_at: stamp() }, null, 2) + "\n"], { type: "application/json" }), url = URL.createObjectURL(blob);
     const anchor = document.createElement("a"); anchor.href = url; anchor.download = "library.json"; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast("已导出。替换 docs/data/library.json 并 push 后，其他设备才能看到。");
   }
@@ -111,7 +118,42 @@
     library.articles.unshift({ id: "article-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7), title, url, source: text(values.get("source")).trim(), published_at: "", saved_at: stamp(), read_state: "unread", summary: text(values.get("summary")).trim(), body: text(values.get("body")).trim(), tags: text(values.get("tags")).split(/[，,]/).map((tag) => tag.trim()).filter(Boolean), highlights: [], notes: [] });
     event.currentTarget.reset(); formDialog.close(); save("文章已存入本机 JSON 草稿。");
   }
-  search.addEventListener("input", render);
+  async function getJson(url, signal) {
+    const response = await fetch(url, { cache: "no-store", signal });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    return response.json();
+  }
+  let bodySearch;
+  function updateSearch() {
+    clearTimeout(searchTimer);
+    bodySearch?.abort();
+    const generation = ++searchGeneration;
+    $("#search-state").textContent = "";
+    render();
+    if (!search.value.trim()) return;
+    searchTimer = setTimeout(async () => {
+      const controller = new AbortController(); bodySearch = controller;
+      const queue = captures.filter((row) => !row.bodyLoaded);
+      if (!queue.length) return;
+      let failures = 0;
+      $("#search-state").textContent = "正在搜索收藏正文…";
+      await Promise.all(Array.from({ length: Math.min(5, queue.length) }, async () => {
+        while (queue.length && !controller.signal.aborted) {
+          const row = queue.shift();
+          try {
+            const article = await getJson(`./articles/${row.id}.json`, controller.signal);
+            if (article.id !== row.id || typeof article.content !== "string") throw new Error("Invalid capture");
+            row.body = article.content; row.bodyLoaded = true;
+          } catch { failures++; }
+        }
+      }));
+      if (generation !== searchGeneration) return;
+      $("#search-state").textContent = failures ? "部分收藏正文暂时无法搜索。" : "";
+      render();
+    }, 250);
+  }
+  search.addEventListener("input", updateSearch);
+  $("#sort-order").addEventListener("change", render);
   document.querySelectorAll("[data-status]").forEach((button) => button.addEventListener("click", () => { filterStatus = button.dataset.status; render(); }));
   $("#add-button").addEventListener("click", () => formDialog.showModal()); $("#empty-add").addEventListener("click", () => formDialog.showModal());
   $("#form-close").addEventListener("click", () => formDialog.close()); $("#form-cancel").addEventListener("click", () => formDialog.close()); $("#article-form").addEventListener("submit", addArticle);
@@ -119,7 +161,9 @@
   $("#import-file").addEventListener("change", (event) => { const file = event.target.files[0]; if (file) importJson(file); event.target.value = ""; });
   $("#reset-button").addEventListener("click", () => {
     if (!confirm("丢弃本机草稿并重新读取 GitHub 上发布的 JSON？")) return;
-    localStorage.removeItem(STORAGE_KEY); library = published; filterStatus = "all"; filterTag = ""; search.value = ""; render(); toast("已重载 GitHub 版本。");
+    try { localStorage.removeItem(STORAGE_KEY); } catch { toast("无法清除浏览器草稿。"); return; }
+    library = structuredClone(published); filterStatus = "all"; filterTag = ""; search.value = ""; render();
+    void start();
   });
   $("#note-button").addEventListener("click", () => {
     const article = current(), note = $("#note-input").value.trim(); if (!article || !note) return;
@@ -137,15 +181,23 @@
     save(article.read_state === "read" ? "已标记为读过。" : "已标记为待读。");
   });
   async function start() {
+    const [manual, automatic] = await Promise.allSettled([getJson(DATA_URL).then(normalizeLibrary), getJson("./articles/index.json").then((data) => {
+      if (data.version !== 1 || !Array.isArray(data.articles)) throw new Error("Invalid article index");
+      return data.articles.filter((row) => /^[0-9a-f]{12}$/.test(row?.id || "")).map((row) => ({
+        ...normalizeArticle({ id: row.id, url: row.url, title: row.title, source: row.source, summary: row.excerpt, saved_at: row.savedAt }),
+        capture: true, read_state: "", bodyLoaded: false
+      }));
+    })]);
+    indexWarning = "";
+    if (manual.status === "fulfilled") { published = manual.value; library = structuredClone(published); }
+    else indexWarning = "手工档案暂时无法载入";
+    if (automatic.status === "fulfilled") captures = automatic.value;
+    else indexWarning = indexWarning ? "档案暂时无法载入" : "扩展收藏暂时无法载入";
     try {
-      const response = await fetch(DATA_URL, { cache: "no-store" }); if (!response.ok) throw new Error("HTTP " + response.status);
-      published = normalizeLibrary(await response.json()); library = published;
-      const saved = localStorage.getItem(STORAGE_KEY); if (saved) { try { library = normalizeLibrary(JSON.parse(saved)); } catch { localStorage.removeItem(STORAGE_KEY); } }
-      render();
-    } catch (error) {
-      $("#sync-state").textContent = "档案读取失败"; $("#empty-title").textContent = "无法读取公开 JSON";
-      $("#empty-copy").textContent = "检查 docs/data/library.json 是否存在且格式有效。"; $("#empty-state").hidden = false; list.hidden = true; toast(error.message || "档案读取失败");
-    }
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) library = normalizeLibrary(JSON.parse(saved));
+    } catch { toast("浏览器草稿无法读取，显示已发布版本。"); }
+    updateSearch();
   }
   start();
 })();
