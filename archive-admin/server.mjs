@@ -13,10 +13,15 @@ const staticFiles = new Map([
   ['/article.html', ['article.html', 'text/html']],
   ['/assets/app.js', ['assets/app.js', 'text/javascript']],
   ['/assets/owner.js', ['assets/owner.js', 'text/javascript']],
-  ['/assets/site.css', ['assets/site.css', 'text/css']]
+  ['/assets/reader.js', ['assets/reader.js', 'text/javascript']],
+  ['/assets/curioflow.css', ['assets/curioflow.css', 'text/css']],
+  ['/assets/archive.css', ['assets/archive.css', 'text/css']],
+  ['/assets/curioflow-logo.png', ['assets/curioflow-logo.png', 'image/png']],
+  ['/fonts/base-ui.css', ['fonts/base-ui.css', 'text/css']],
+  ['/fonts/reading-serif.css', ['fonts/reading-serif.css', 'text/css']]
 ]);
 const approvedHtml = (source) => source.replace('<head>', '<head>\n<meta name="curioflow-owner" content="true">');
-const defaultCsp = "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; connect-src 'self'; img-src https: data:; style-src 'self' 'unsafe-inline'";
+const defaultCsp = "default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; connect-src 'self'; img-src https: data:; style-src 'self' 'unsafe-inline'; font-src 'self'";
 function cspFor(html) {
   const hashes = Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g), ([, script]) => `'sha256-${createHash('sha256').update(script.replace(/\r\n?/g, '\n')).digest('base64')}'`);
   return `${defaultCsp}; script-src 'self' ${hashes.join(' ')}`;
@@ -79,10 +84,11 @@ export function createAdminServer({ origin, authenticate, archive, docsRoot = ne
         const params = new URLSearchParams({ kind: kind || '', id: id || '' });
         res.writeHead(302, { Location: `/?${params}` }); res.end(); return;
       }
-      const item = staticFiles.get(url.pathname);
+      const font = /^\/fonts\/(?:base-ui|reading-serif)\/[\w.-]+\.woff2$/.exec(url.pathname);
+      const item = staticFiles.get(url.pathname) || (font && [font[0].slice(1), 'font/woff2']);
       if (!item) throw new AdminError(404, '页面不存在。');
       const [name, type] = item;
-      let content = await readFile(new URL(name, docsRoot), 'utf8');
+      let content = await readFile(new URL(name, docsRoot), type === 'font/woff2' ? undefined : 'utf8');
       if (type === 'text/html') {
         content = approvedHtml(content);
         res.setHeader('Content-Security-Policy', cspFor(content));

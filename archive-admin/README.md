@@ -9,7 +9,7 @@
 
 ## 运行
 
-服务只监听 `127.0.0.1:39292`，Cloudflare Tunnel 提供 HTTPS 入口。将 `archive-admin/` 下的 `server.mjs`、`access.mjs` 和 `store.mjs` 部署到 `~/.local/share/curioflow-archive-admin/current/`，并以同一提交的 `docs/` 作为该目录下的 `docs/`。更新阅读界面时同时更新这份部署和 GitHub Pages。数据请求直接读取 GitHub 分支上的 JSON。配置位于 `~/.config/curioflow-archive-admin/`（`0700`，文件 `0600`）。
+服务只监听 `127.0.0.1:39292`，Cloudflare Tunnel 提供 HTTPS 入口。将 `archive-admin/` 下的 `server.mjs`、`access.mjs` 和 `store.mjs` 部署到 `~/.local/share/curioflow-archive-admin/current/`，并把 `node scripts/build-static-archive.mjs` 生成的 `_site/` 以 `docs/` 名称放在同一目录。更新阅读界面时同时更新这份部署和 GitHub Pages。数据请求直接读取 GitHub 分支上的 JSON。配置位于 `~/.config/curioflow-archive-admin/`（`0700`，文件 `0600`）。
 
 | 变量 | 说明 |
 | --- | --- |
