@@ -5,17 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>阅读 · Curioflow</title>
-<script src="./assets/owner.js?v=4"></script>
+<script src="./assets/owner.js?v=5"></script>
 <style>
-:root{color-scheme:light;--paper:#f6f3eb;--ink:#24241f;--rule:#d9d5ca;--accent:#8b4030;--muted:#655e52;--serif:Georgia,"Noto Serif SC",Songti SC,serif}*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.7 system-ui,sans-serif}header{border-bottom:1px solid var(--rule);padding:8px clamp(18px,5vw,56px)}header a{display:inline-flex;min-height:44px;align-items:center;font:700 17px var(--serif)}main{max-width:760px;margin:auto;padding:clamp(32px,7vw,85px) clamp(20px,5vw,50px);overflow-wrap:anywhere}a{color:var(--accent);text-underline-offset:4px}h1{font:500 clamp(32px,6vw,58px)/1.16 var(--serif);letter-spacing:-.035em;margin:10px 0 18px}#meta{color:var(--muted);font-size:13px;letter-spacing:.035em}#body{border-top:1px solid var(--rule);margin-top:25px;padding-top:12px;font:clamp(17px,3vw,20px)/1.9 var(--serif)}#body h2,#body h3{line-height:1.4}#body p{white-space:pre-line}blockquote{border-left:2px solid var(--rule);margin:1em 0;padding:0 1em;color:var(--muted)}pre{overflow:auto;background:#eee9de;padding:12px;font-size:.75em}img{max-width:100%;height:auto}footer{border-top:1px solid var(--rule);margin-top:32px;padding-top:12px;color:var(--muted);font-size:13px}
-.owner-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;margin-top:1rem}.owner-actions[hidden]{display:none}.owner-actions button{font:inherit;min-height:44px;padding:.35rem .75rem;background:transparent;color:var(--ink);border:1px solid var(--rule);border-radius:4px;cursor:pointer}.owner-actions .owner-delete{color:var(--accent)}.owner-actions [role=status]{color:var(--muted);font-size:.875rem}
+:root{color-scheme:light;--paper:#f6f3eb;--ink:#24241f;--rule:#d9d5ca;--accent:#8b4030;--muted:#655e52;--serif:Georgia,"Noto Serif SC",Songti SC,serif}*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.7 system-ui,sans-serif}header{border-bottom:1px solid var(--rule);padding:8px clamp(18px,5vw,56px)}header a{display:inline-flex;min-height:44px;align-items:center;font:700 17px var(--serif)}main{max-width:760px;margin:auto;padding:clamp(32px,7vw,85px) clamp(20px,5vw,50px);overflow-wrap:anywhere}a{color:var(--accent);text-underline-offset:4px}h1{font:500 clamp(32px,6vw,58px)/1.16 var(--serif);letter-spacing:-.035em;margin:10px 0 18px}h2{line-height:1.4}#meta{color:var(--muted);font-size:13px;letter-spacing:.035em}#summary{color:#5d5a52;font:16px/1.8 var(--serif);white-space:pre-wrap;margin:1.2rem 0}#body{border-top:1px solid var(--rule);margin-top:25px;padding-top:12px;font:clamp(17px,3vw,20px)/1.9 var(--serif)}#body h2,#body h3{line-height:1.4}#body p{white-space:pre-line}blockquote{border-left:2px solid var(--rule);margin:1em 0;padding:0 1em;color:var(--muted)}pre{overflow:auto;background:#eee9de;padding:12px;font-size:.75em}img{max-width:100%;height:auto}footer{border-top:1px solid var(--rule);margin-top:32px;padding-top:12px;color:var(--muted);font-size:13px}.owner-actions{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;margin-top:1rem}.owner-actions[hidden]{display:none}.owner-actions button{font:inherit;min-height:44px;padding:.35rem .75rem;background:transparent;color:var(--ink);border:1px solid var(--rule);border-radius:4px;cursor:pointer}.owner-actions .owner-delete{color:var(--accent)}.owner-actions [role=status]{color:var(--muted);font-size:.875rem}#notes{margin-top:2.5rem}.annotation{margin:.7rem 0;padding:.7rem .9rem;border-left:2px solid var(--accent);background:#f0ece3;font:15px/1.7 var(--serif);white-space:pre-wrap}.annotation small{display:block;margin-top:.3rem;color:var(--muted);font:12px system-ui,sans-serif;white-space:normal}
 </style>
 </head>
 <body>
 <header><a href="./">← Curioflow 阅读档案</a></header>
 <main>
 <p id="status" role="status">正在加载文章…</p>
-<article id="reader" hidden><p id="meta"></p><h1 id="title"></h1><a id="original" target="_blank" rel="noopener noreferrer" hidden>打开原文 ↗</a> <a id="reader-login" hidden>登录后管理这篇文章</a><div class="owner-actions" id="reader-owner" hidden><button data-owner-read type="button">标为读过</button><button class="owner-delete" data-owner-delete type="button">删除</button><span role="status"></span></div><div id="body"></div><footer>公开保存的文章快照 · 由 JSON 提供</footer></article>
+<article id="reader" hidden><p id="meta"></p><h1 id="title"></h1><p><a id="original" target="_blank" rel="noopener noreferrer" hidden>打开原文 ↗</a> <a id="reader-login" hidden>登录后管理这篇文章</a></p><div class="owner-actions" id="reader-owner" hidden><button data-owner-read type="button">标为读过</button><button class="owner-delete" data-owner-delete type="button">删除</button><span role="status"></span></div><p id="summary"></p><div id="body"></div><section id="notes" hidden><h2>划线与想法</h2><div id="annotations"></div></section><footer>公开保存的文章快照 · 由 JSON 提供</footer></article>
 </main>
 <script>
 'use strict';
@@ -76,26 +75,58 @@ function markdown(root, text) {
     const p = create('p'); inline(p, paragraph); root.append(p);
   }
 }
+function paragraphs(root, text) {
+  for (const block of text.split(/\n{2,}/)) if (block.trim()) root.append(create('p', block.trim()));
+}
+function annotations(root, article) {
+  for (const item of article.highlights || []) {
+    const entry = create('div', '“' + item.text + '”'); entry.className = 'annotation';
+    if (item.note) entry.append(create('small', item.note));
+    root.append(entry);
+  }
+  for (const item of article.notes || []) {
+    const entry = create('div', item.text); entry.className = 'annotation';
+    if (item.created_at) entry.append(create('small', item.created_at));
+    root.append(entry);
+  }
+  $('notes').hidden = !root.childElementCount;
+}
 (async () => {
-  const id = new URLSearchParams(location.search).get('id');
-  if (!/^[0-9a-f]{12}$/.test(id || '')) { $('status').textContent = '文章链接不完整。请从阅读档案打开文章。'; return; }
+  const params = new URLSearchParams(location.search), id = params.get('id');
+  const kind = params.get('kind') === 'manual' ? 'manual' : 'capture';
+  const valid = kind === 'manual' ? /^[a-zA-Z0-9_-]{1,128}$/.test(id || '') : /^[0-9a-f]{12}$/.test(id || '');
+  if (!valid) { $('status').textContent = '文章链接不完整。请从阅读档案打开文章。'; return; }
   try {
-    const response = await fetch(`./articles/${id}.json`, { cache: 'no-store' });
-    if (!response.ok) throw new Error(String(response.status));
-    const article = await response.json();
-    if (article.id !== id || typeof article.title !== 'string' || typeof article.content !== 'string') throw new Error('invalid');
+    let article;
+    if (kind === 'manual') {
+      const response = await fetch('./data/library.json', { cache: 'no-store' });
+      if (!response.ok) throw new Error(String(response.status));
+      const library = await response.json();
+      article = Array.isArray(library.articles) ? library.articles.find((row) => row.id === id) : null;
+      if (!article) throw new Error('404');
+    } else {
+      const response = await fetch(`./articles/${id}.json`, { cache: 'no-store' });
+      if (!response.ok) throw new Error(String(response.status));
+      article = await response.json();
+      if (article.id !== id || typeof article.content !== 'string') throw new Error('invalid');
+    }
+    if (typeof article.title !== 'string') throw new Error('invalid');
     $('title').textContent = article.title; document.title = `${article.title} · Curioflow`;
-    const date = new Date(article.savedAt);
-    $('meta').textContent = [article.source, Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('zh-CN')].filter(Boolean).join(' · ');
+    const date = new Date(kind === 'manual' ? (article.saved_at || article.published_at) : article.savedAt);
+    const tags = Array.isArray(article.tags) ? article.tags : [];
+    $('meta').textContent = [article.source, Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('zh-CN'), tags.join(' · ')].filter(Boolean).join(' · ');
+    if (kind === 'manual' && article.summary) { $('summary').textContent = article.summary; $('summary').hidden = false; }
     const original = safeUrl(article.url);
     if (original) { $('original').href = original; $('original').hidden = false; }
     const owner = window.curioflowOwner;
-    const login = owner.loginUrl({ kind: 'capture', id });
+    const login = owner.loginUrl({ kind, id });
     if (login) { $('reader-login').href = login; $('reader-login').hidden = false; }
-    owner.mount($('reader-owner'), { ...article, kind: 'capture' }, (action) => {
+    if (kind === 'manual') paragraphs($('body'), typeof article.body === 'string' ? article.body : '');
+    else markdown($('body'), article.content);
+    annotations($('annotations'), article);
+    owner.mount($('reader-owner'), { id, title: article.title, read_state: article.read_state, kind }, (action) => {
       if (action === 'delete') location.replace('./');
     });
-    markdown($('body'), article.content);
     $('status').hidden = true; $('reader').hidden = false;
   } catch (error) { $('status').textContent = error.message === '404' ? '暂时没有找到这篇文章。若刚保存，请等待 Pages 部署后刷新。' : '无法读取文章，请刷新重试。'; }
 })();

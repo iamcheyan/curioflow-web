@@ -103,6 +103,9 @@ test('requires Access identity, same-origin form posts and explicit delete confi
   assert.match(article.headers['content-security-policy'], /script-src 'self' 'sha256-/);
   assert.deepEqual(JSON.parse((await owner('/articles/a1b2c3d4e5f6.json')).text), { kind: 'article', id: 'a1b2c3d4e5f6' });
   assert.equal((await owner('/archive-admin/server.mjs')).status, 404);
+  const linked = await owner('/?kind=manual&id=sample-guide');
+  assert.equal(linked.status, 302);
+  assert.equal(linked.headers.location, '/article.html?kind=manual&id=sample-guide');
   assert.equal((await owner('/change')).status, 405);
   assert.equal((await owner('/change', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'kind=manual&id=one&action=read' })).status, 403);
   const post = body => owner('/change', { method: 'POST', headers: { origin: 'https://admin.example', 'content-type': 'application/x-www-form-urlencoded' }, body });

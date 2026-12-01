@@ -71,8 +71,9 @@ export function createAdminServer({ origin, authenticate, archive, docsRoot = ne
       }
       // Keep links from the previous management entry working after sign-in.
       const kind = url.searchParams.get('kind'), id = url.searchParams.get('id');
-      if (['/', '/delete'].includes(url.pathname) && kind === 'capture' && /^[0-9a-f]{12}$/.test(id || '')) {
-        res.writeHead(302, { Location: `/article.html?id=${id}` }); res.end(); return;
+      const linked = kind === 'capture' && /^[0-9a-f]{12}$/.test(id || '') || kind === 'manual' && /^[a-zA-Z0-9_-]{1,128}$/.test(id || '');
+      if (['/', '/delete'].includes(url.pathname) && linked) {
+        res.writeHead(302, { Location: `/article.html?${new URLSearchParams({ kind, id })}` }); res.end(); return;
       }
       if (url.pathname === '/delete') {
         const params = new URLSearchParams({ kind: kind || '', id: id || '' });

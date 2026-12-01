@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#f6f3eb">
   <meta name="description" content="由 JSON 驱动、可搜索的个人公开阅读档案。">
   <title>Curioflow · 阅读档案</title>
-  <link rel="stylesheet" href="./assets/site.css?v=4">
-  <script src="./assets/owner.js?v=4" defer></script>
-  <script src="./assets/app.js?v=4" defer></script>
+  <link rel="stylesheet" href="./assets/site.css?v=5">
+  <script src="./assets/owner.js?v=5" defer></script>
+  <script src="./assets/app.js?v=5" defer></script>
 </head>
 <body>
   <header class="masthead">
@@ -35,12 +35,6 @@
       <footer class="shelf-foot"><span>一份 JSON，随时带走</span><details class="sync-guide"><summary>如何同步到其他设备</summary><p>导出 JSON 后，用 GitHub 网页或本机 Git 更新仓库里的 docs/data/library.json 并提交。Pages 工作流完成后，所有设备就会读到新版本。添加文章与笔记的本机草稿不会自动上传。浏览器扩展收藏会单独提交到 GitHub，不包含在手工档案导出中。</p><p>这份档案是公开的，文章正文和笔记也会公开；不要放私密内容。</p></details><button class="text-button" id="reset-button" type="button">丢弃本机修改，重载 GitHub 版本</button></footer>
     </section>
   </main>
-  <dialog id="reader-dialog" class="reader-dialog" aria-labelledby="reader-title">
-    <form method="dialog"><button class="dialog-close" aria-label="关闭">×</button></form>
-    <article class="reader-content"><p class="eyebrow" id="reader-meta"></p><h2 id="reader-title"></h2><a id="reader-link" target="_blank" rel="noopener noreferrer"></a><a class="text-button" id="reader-login" hidden>登录后管理这篇文章</a><div class="owner-actions" id="reader-owner" hidden><button class="button quiet" data-owner-read type="button">标为读过</button><button class="button quiet owner-delete" data-owner-delete type="button">删除</button><span role="status"></span></div><p class="reader-summary" id="reader-summary"></p><div class="reader-body" id="reader-body"></div>
-      <section class="annotations"><h3>划线与想法</h3><div id="annotation-list"></div><label for="note-input">写一条旁注</label><textarea id="note-input" rows="3" placeholder="这篇文章让你想到什么？"></textarea><div class="button-row"><button class="button quiet" id="highlight-button" type="button">保存选中文字</button><button class="button primary" id="note-button" type="button">保存旁注</button></div><p id="selection-hint">先选中正文中的一段文字，再保存划线。</p></section>
-    </article>
-  </dialog>
   <dialog id="form-dialog" class="form-dialog" aria-labelledby="form-title">
     <form id="article-form" class="article-form"><button class="dialog-close" id="form-close" type="button" aria-label="关闭">×</button><p class="eyebrow">本机编辑</p><h2 id="form-title">添加到档案</h2>
       <label>标题<input name="title" required maxlength="240" placeholder="文章标题"></label><label>网页链接<input name="url" type="url" placeholder="https://…"></label><label>来源<input name="source" maxlength="120" placeholder="网站或作者"></label><label>摘要<textarea name="summary" rows="2" maxlength="1200"></textarea></label><label>正文<textarea name="body" rows="7" placeholder="可粘贴纯文本正文；内容会写入公开 JSON。"></textarea></label><label>标签<input name="tags" placeholder="逗号分隔，例如：设计, 阅读"></label>
