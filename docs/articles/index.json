@@ -1,7 +1,16 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-01T02:46:35.928Z",
+  "updatedAt": "2026-12-01T03:45:50.524Z",
   "articles": [
+    {
+      "id": "8aa77721f172",
+      "url": "https://science.nasa.gov/earth/earth-observatory/alpenglow-bathes-himalayas-in-gold/",
+      "title": "Alpenglow Bathes Himalayas in Gold",
+      "excerpt": "3 min readImage of the Day for November 30, 2026Low-angle sunlight illuminated the highest peaks while the surrounding valleys fell into shadow. NASA Earth ObservatoryNov 30, 2026Article View more Images of the Day: When an astronaut aboard the International Space Station snapped this photograph of ",
+      "savedAt": "2026-12-01T03:45:50.524Z",
+      "source": "science.nasa.gov",
+      "file": "articles/8aa77721f172.json"
+    },
     {
       "id": "919b2d149523",
       "url": "https://example.org/curioflow-archive-demo",
