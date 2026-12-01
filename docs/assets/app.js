@@ -1,8 +1,8 @@
 (() => {
   "use strict";
   const DATA_URL = "./data/library.json", STORAGE_KEY = "curioflow-static-library-v1";
-  const $ = (s) => document.querySelector(s), list = $("#article-list"), search = $("#search"), dialog = $("#reader-dialog"), formDialog = $("#form-dialog");
-  let published = { schema_version: 1, articles: [] }, library = structuredClone(published), captures = [], searchGeneration = 0, searchTimer = 0, indexWarning = "", showDraft = false, filterStatus = "all", filterTag = "", currentId = "", toastTimer = 0;
+  const $ = (s) => document.querySelector(s), list = $("#article-list"), search = $("#search"), formDialog = $("#form-dialog");
+  let published = { schema_version: 1, articles: [] }, library = structuredClone(published), captures = [], searchGeneration = 0, searchTimer = 0, indexWarning = "", showDraft = false, filterStatus = "all", filterTag = "", toastTimer = 0;
   const text = (v) => typeof v === "string" ? v : "", stamp = () => new Date().toISOString();
   function normalizeArticle(row, index) {
     row = row && typeof row === "object" ? row : {};
@@ -73,9 +73,8 @@
       const kicker = document.createElement("div"); kicker.className = "article-kicker";
       const dot = document.createElement("i"); dot.className = "status-dot" + (article.read_state === "read" ? " read" : "");
       const source = document.createElement("span"); source.textContent = article.source || "未分类来源"; kicker.append(dot, source);
-      const title = document.createElement(article.capture ? "a" : "button"); title.className = "article-title"; title.textContent = article.title;
-      if (article.capture) title.href = `./article.html?id=${article.id}`;
-      else { title.type = "button"; title.addEventListener("click", () => openArticle(article.id)); }
+      const title = document.createElement("a"); title.className = "article-title"; title.textContent = article.title;
+      title.href = `./article.html?${new URLSearchParams({ kind: article.capture ? "capture" : "manual", id: article.id })}`;
       main.append(kicker, title);
       if (article.summary) { const summary = document.createElement("p"); summary.className = "article-summary"; summary.textContent = article.summary; main.append(summary); }
       const foot = document.createElement("div"); foot.className = "article-foot";
@@ -92,44 +91,6 @@
     $("#draft-switch").textContent = showDraft ? "返回公开档案" : "查看本机草稿";
     $("#sync-state").textContent = indexWarning || (showDraft ? "本机草稿" : "已载入 GitHub 档案");
     $("#active-filters").replaceChildren(); if (filterTag) $("#active-filters").append(tagButton(filterTag, "tag-chip"));
-  }
-  const current = () => manualRows().find((article) => article.id === currentId);
-  function openArticle(id) {
-    currentId = id; const article = current(); if (!article) return;
-    $("#reader-meta").textContent = [article.source, date(article.published_at || article.saved_at)].filter(Boolean).join(" · ");
-    $("#reader-title").textContent = article.title; $("#reader-summary").textContent = article.summary; $("#reader-summary").hidden = !article.summary; $("#reader-body").textContent = article.body;
-    const saved = published.articles.find((row) => row.id === id);
-    const readerLogin = $("#reader-login");
-    const target = saved && owner.loginUrl({ kind: "manual", id });
-    readerLogin.hidden = !target;
-    if (target) readerLogin.href = target; else readerLogin.removeAttribute("href");
-    owner.mount($("#reader-owner"), saved && { ...saved, kind: "manual" }, (action) => {
-      // Update the current view immediately; GitHub is the source of truth on reload.
-      if (action === "delete") {
-        published.articles = published.articles.filter((row) => row.id !== id);
-        library.articles = library.articles.filter((row) => row.id !== id);
-        if (currentId === id && dialog.open) dialog.close();
-        toast("已从档案删除。");
-      } else {
-        for (const row of [...published.articles, ...library.articles]) if (row.id === id) row.read_state = action;
-      }
-      if (localStorageSafe()) save(); else render();
-    });
-    const link = $("#reader-link"), href = safeUrl(article.url); link.href = href || "#"; link.textContent = href ? "打开原文 ↗" : ""; link.hidden = !href;
-    $("#note-input").value = ""; renderAnnotations(article); dialog.showModal();
-  }
-  function localStorageSafe() {
-    try { return localStorage.getItem(STORAGE_KEY) !== null; } catch { return false; }
-  }
-  function renderAnnotations(article) {
-    const root = $("#annotation-list"); root.replaceChildren();
-    article.highlights.forEach((item) => {
-      const entry = document.createElement("div"); entry.className = "highlight-entry";
-      const quote = document.createElement("p"); quote.textContent = "“" + item.text + "”"; entry.append(quote);
-      if (item.note) { const note = document.createElement("small"); note.textContent = item.note; entry.append(note); } root.append(entry);
-    });
-    article.notes.forEach((item) => { const entry = document.createElement("div"); entry.className = "note-entry"; entry.textContent = item.text; if (item.created_at) { const when = document.createElement("small"); when.textContent = date(item.created_at); entry.append(when); } root.append(entry); });
-    if (!root.childElementCount) { const empty = document.createElement("p"); empty.textContent = "还没有划线或旁注。"; root.append(empty); }
   }
   function exportJson() {
     const blob = new Blob([JSON.stringify({ ...library, updated_at: stamp() }, null, 2) + "\n"], { type: "application/json" }), url = URL.createObjectURL(blob);
@@ -187,31 +148,13 @@
   $("#form-close").addEventListener("click", () => formDialog.close()); $("#form-cancel").addEventListener("click", () => formDialog.close()); $("#article-form").addEventListener("submit", addArticle);
   $("#export-button").addEventListener("click", exportJson); $("#import-button").addEventListener("click", () => $("#import-file").click());
   $("#import-file").addEventListener("change", (event) => { const file = event.target.files[0]; if (file) importJson(file); event.target.value = ""; });
-  $("#draft-switch").addEventListener("click", () => { showDraft = !showDraft; filterTag = ""; render(); });
-  function draftArticle(article) {
-    let draft = library.articles.find((row) => row.id === article.id);
-    if (!draft) { draft = structuredClone(article); library.articles.unshift(draft); }
-    showDraft = true;
-    return draft;
-  }
   $("#reset-button").addEventListener("click", () => {
     if (!confirm("丢弃本机草稿并重新读取 GitHub 上发布的 JSON？")) return;
     try { localStorage.removeItem(STORAGE_KEY); } catch { toast("无法清除浏览器草稿。"); return; }
     library = structuredClone(published); showDraft = false; filterStatus = "all"; filterTag = ""; search.value = ""; render();
     void start();
   });
-  $("#note-button").addEventListener("click", () => {
-    const article = current(), note = $("#note-input").value.trim(); if (!article || !note) return;
-    const draft = draftArticle(article);
-    draft.notes.push({ text: note, created_at: stamp() }); $("#note-input").value = ""; renderAnnotations(draft); save("旁注已保存到本机草稿。");
-  });
-  $("#highlight-button").addEventListener("click", () => {
-    const article = current(), selection = window.getSelection(), quote = selection ? selection.toString().trim() : "";
-    if (!article || !quote || !selection.anchorNode || !$("#reader-body").contains(selection.anchorNode)) { $("#selection-hint").textContent = "请先选中正文里的文字，再保存划线。"; return; }
-    const draft = draftArticle(article);
-    draft.highlights.push({ text: quote, note: $("#note-input").value.trim(), created_at: stamp() }); $("#note-input").value = ""; selection.removeAllRanges(); renderAnnotations(draft); save("划线已保存到本机草稿。");
-  });
-  async function start(openLinkedArticle = false) {
+  async function start() {
     const [manual, automatic] = await Promise.allSettled([getJson(DATA_URL).then(normalizeLibrary), getJson("./articles/index.json").then((data) => {
       if (data.version !== 1 || !Array.isArray(data.articles)) throw new Error("Invalid article index");
       return data.articles.filter((row) => /^[0-9a-f]{12}$/.test(row?.id || "")).map((row) => ({
@@ -229,11 +172,6 @@
       if (saved) library = normalizeLibrary(JSON.parse(saved));
     } catch { toast("浏览器草稿无法读取，显示已发布版本。"); }
     updateSearch();
-    if (openLinkedArticle) {
-      const params = new URLSearchParams(location.search);
-      const id = params.get("id");
-      if (params.get("kind") === "manual" && /^[a-zA-Z0-9_-]{1,128}$/.test(id || "")) openArticle(id);
-    }
   }
-  start(true);
+  start();
 })();
