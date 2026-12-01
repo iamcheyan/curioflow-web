@@ -16,7 +16,7 @@ export function githubArchive({ repo, branch, token, request = fetch }) {
         headers: { Authorization: `Bearer ${credential}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'curioflow-archive-admin' },
         body: body && JSON.stringify(body)
       });
-      return { ok: response.ok, data: await response.json() };
+      return { ok: response.ok, status: response.status, data: await response.json() };
     } catch { throw unavailable(); }
   }
   async function head(credential) {
@@ -24,28 +24,32 @@ export function githubArchive({ repo, branch, token, request = fetch }) {
     if (!result.ok || !/^[0-9a-f]{40}$/.test(result.data.object?.sha)) throw unavailable();
     return result.data.object.sha;
   }
-  async function read(credential, sha, kind) {
-    const result = await call(`${endpoint}/contents/${paths[kind]}?ref=${sha}`, credential);
+  async function read(credential, sha, kind, id) {
+    const path = kind === 'article' ? `docs/articles/${id}.json` : paths[kind];
+    const result = await call(`${endpoint}/contents/${path}?ref=${sha}`, credential);
+    if (kind === 'article' && result.status === 404) throw new AdminError(404, '文章已移除或不存在。');
     if (!result.ok || result.data.encoding !== 'base64') throw unavailable();
     try {
       const value = JSON.parse(Buffer.from(result.data.content, 'base64').toString('utf8'));
-      const version = kind === 'manual' ? value.schema_version : value.version;
-      if (version !== 1 || !Array.isArray(value.articles)) throw unavailable();
+      if (kind === 'article') {
+        if (value.id !== id || typeof value.content !== 'string') throw unavailable();
+      } else {
+        const version = kind === 'manual' ? value.schema_version : value.version;
+        if (version !== 1 || !Array.isArray(value.articles)) throw unavailable();
+      }
       return value;
     } catch { throw unavailable(); }
   }
   return {
-    async list() {
+    async snapshot(kind, id) {
+      if (kind === 'article' ? !validId('capture', id) : !Object.hasOwn(paths, kind)) throw new AdminError(400, '无效的文章或档案。');
       const credential = await token();
       const sha = await head(credential);
-      const groups = await Promise.all(Object.keys(paths).map(async kind => {
-        const { articles } = await read(credential, sha, kind);
-        return articles.filter(row => validId(kind, row?.id)).map(row => ({
-          kind, id: row.id, title: row.title || '未命名文章', source: row.source || '',
-          savedAt: row.savedAt || row.saved_at || '', read_state: row.read_state === 'read' ? 'read' : 'unread'
-        }));
-      }));
-      return groups.flat().sort((a,b) => b.savedAt.localeCompare(a.savedAt));
+      if (kind !== 'article') return read(credential, sha, kind);
+      const [article, index] = await Promise.all([read(credential, sha, kind, id), read(credential, sha, 'capture')]);
+      const row = index.articles.find(entry => entry?.id === id);
+      if (!row) throw new AdminError(404, '文章已移除或不存在。');
+      return { ...article, read_state: row.read_state === 'read' ? 'read' : 'unread' };
     },
     async mutate({ kind, id, action }) {
       if (!validId(kind, id) || !['read', 'unread', 'delete'].includes(action)) throw new AdminError(400, '无效的文章或操作。');
